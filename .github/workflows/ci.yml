@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: validate branding and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install PyYAML
+        run: python -m pip install --disable-pip-version-check 'PyYAML==6.0.2'
+
+      - name: Validate ecosystem.json, branding scripts, and workflow YAML
+        run: |
+          python - <<'PY'
+          import glob, json, py_compile, sys, yaml
+
+          with open("branding/ecosystem.json", encoding="utf-8") as fh:
+              entries = json.load(fh)
+          assert isinstance(entries, list) and entries, "ecosystem.json must be a non-empty list"
+          seen = set()
+          for entry in entries:
+              for key in ("name", "repo", "docs", "job", "lang"):
+                  assert isinstance(entry.get(key), str) and entry[key].strip(), f"missing {key} in {entry}"
+              assert entry["name"] not in seen, f"duplicate entry: {entry['name']}"
+              seen.add(entry["name"])
+
+          for py_file in sorted(glob.glob("branding/*.py")):
+              py_compile.compile(py_file, doraise=True)
+
+          yaml_files = sorted(
+              glob.glob(".github/workflows/*.yml")
+              + glob.glob(".github/actions/*/action.yml")
+              + [".github/dependabot.yml"]
+          )
+          assert yaml_files, "expected workflow/action YAML files"
+          for yfile in yaml_files:
+              with open(yfile, encoding="utf-8") as fh:
+                  doc = yaml.safe_load(fh)
+              assert isinstance(doc, dict), f"expected mapping in {yfile}"
+          print(f"Validated {len(entries)} ecosystem entries and {len(yaml_files)} YAML files.")
+          PY

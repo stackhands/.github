@@ -24,12 +24,13 @@ The tools call each other through their command lines, so a site can adopt one w
 - **A user installs and runs software.** `eb-local` builds on EESSI-extend in a Slurm job's node-local disk, one tree per CPU target. `eb-local env`, which loads those modules in a new shell or job, runs `eessi-arch-guard --shell` when the guard is installed, and `eb-local doctor` reports the target the guard selects.
 - **A user submits a job.** `eessi-arch-guard --check-submit --partition NAME` asks `eb-stack stack arch` whether every loaded module, from EESSI or from the user's own EESSI-extend tree, exists for that partition's CPU target, before anything is queued. As the Slurm `TaskProlog`, the guard then reloads a stack the task inherited from a node of another type.
 - **A site learns what is used.** The guard's Lmod site package can write `ModuleUsageTracking` records; `eb-keep-logs usage --active` turns them into the installed software that was loaded, which `eb-stack stack gap --site` accepts when planning the next stack.
-- **A site builds and rebuilds.** `eb-pipeline` reads one site file and drives `eb-stack stack shard` and `stack admit` for planning and inode admission, `eb-staged-rebuild run` for a rebuild that jobs keep reading during, and `eb-keep-logs failed` and `rotate` for the logs. `eb-staged-rebuild run --ledger-config` records each publication with `eb-stack ledger append`, and `eb-stack ledger backfill`, `anchor` and `project` maintain that ledger, on `rfc9162`'s tiled Merkle log.
+- **A site builds and rebuilds.** `eb-pipeline` reads one site file and drives `eb-stack stack shard` and `stack admit` for planning and inode admission, `eb-staged-rebuild run` for a rebuild that jobs keep reading during, and `eb-keep-logs failed` and `rotate` for the logs. `eb-staged-rebuild run`, `retire`, and `rollback` with `--ledger-config` record each publication and retirement with `eb-stack ledger append`, and `eb-stack ledger backfill`, `anchor`, `move`, and `project` maintain that ledger on `rfc9162`'s tiled Merkle log.
 
 eb-stack, eb-pipeline and rfc9162 are written in Rust.
-The other tools are moving from Bash and Python to Zig, each still in its own repository, on a shared Zig library for running EasyBuild, keeping private files and logs, and locked state.
-Each tool is then one static binary per CPU architecture.
+eb-local, eb-keep-logs, eb-staged-rebuild and eessi-arch-guard are written in Zig on `zig-common` (with Python packaging wrappers where needed), each shipping static binaries per CPU architecture.
 That matters most for eessi-arch-guard, which runs once per Slurm task: its Python prolog takes 46 ms per task where the Zig binary takes 3.5 ms (`tests/measure_noop.py`, cold, on one workstation with the archdetect stub).
+
+For reproducible user-prefix builds driven by Snakemake on top of `eb-local`, start from [`easybuild-workflow-template`](https://github.com/stackhands/easybuild-workflow-template).
 
 Each repository has its own README and documentation site, and each tool's release carries its binaries with checksums; zig-common, a library, is released as a tag.
 The logos, the table above and the cross-links in every README and site come from [`branding/`](https://github.com/stackhands/.github/tree/main/branding).
