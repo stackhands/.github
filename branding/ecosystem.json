@@ -54,5 +54,12 @@
     "docs": "https://stackhands.github.io/zig-common/",
     "job": "The shared Zig library under the Zig tools: system calls, checked files, child processes",
     "lang": "Zig"
+  },
+  {
+    "name": "easybuild-workflow-template",
+    "repo": "https://github.com/stackhands/easybuild-workflow-template",
+    "docs": "https://stackhands.github.io/easybuild-workflow-template/",
+    "job": "Content-addressed Snakemake workflow template for reproducible EasyBuild user prefixes on EESSI",
+    "lang": "Snakemake and Python"
   }
 ]

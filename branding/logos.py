@@ -109,6 +109,18 @@ def pipeline(p):
     <path d="M73 56.5 v15 l12 -7.5 z" fill="{p['accInk']}" stroke="{p['accInk']}" stroke-width="1.5" stroke-linejoin="round"/>'''
 
 
+def workflow(p):
+    return f'''
+    <path d="M24 22 L46 44 M24 66 L46 44 M46 44 H70" stroke="{p['teal']}" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="18" cy="22" r="12" fill="{p['back1']}" stroke="{p['teal']}" stroke-width="2.5"/>
+    <circle cx="18" cy="66" r="12" fill="{p['back2']}" stroke="{p['teal']}" stroke-width="2.5"/>
+    <rect x="64" y="24" width="26" height="40" rx="5" fill="{p['front']}" stroke="{p['ink']}" stroke-width="2.5"/>
+    <rect x="70" y="34" width="14" height="4" rx="1.5" fill="{p['teal']}"/>
+    <rect x="70" y="43" width="10" height="4" rx="1.5" fill="{p['line']}"/>
+    <circle cx="46" cy="44" r="14" fill="{p['acc']}" stroke="{p['ink']}" stroke-width="2"/>
+    <path d="M40 44 l4 4 l8 -9" stroke="{p['accInk']}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'''
+
+
 TOOLS = {
     "eb-staged-rebuild": (staged, "staged rebuild: a staged tree exchanged with the live one"),
     "eessi-arch-guard": (guard, "a CPU die guarded by a shield"),
@@ -117,6 +129,7 @@ TOOLS = {
     "eb-local": (local, "EESSI layers above a folder you own"),
     "rfc9162": (merkle, "a Merkle tree with a verified root"),
     "eb-pipeline": (pipeline, "three build stages run in order"),
+    "easybuild-workflow-template": (workflow, "content-addressed workflow nodes converging to a verified prefix"),
 }
 
 FONT = "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
