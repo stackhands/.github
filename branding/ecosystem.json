@@ -4,62 +4,87 @@
     "repo": "https://github.com/stackhands/eb-stack",
     "docs": "https://eb-stack.rgoswami.me/",
     "job": "Turn conda-forge, Spack, PyPI, CRAN and Cargo recipes into easyconfigs; solve, shard and plan an EasyBuild build list",
-    "lang": "Rust"
+    "lang": "Rust",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "eb-stack"
   },
   {
     "name": "eb-staged-rebuild",
     "repo": "https://github.com/stackhands/eb-staged-rebuild",
     "docs": "https://stackhands.github.io/eb-staged-rebuild/",
     "job": "Rebuild an installation beside the live one and swap it in, for a stack outside CernVM-FS that jobs read during the rebuild",
-    "lang": "Zig and Python"
+    "lang": "Zig and Python",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "eb-staged-rebuild"
   },
   {
     "name": "eessi-arch-guard",
     "repo": "https://github.com/stackhands/eessi-arch-guard",
     "docs": "https://stackhands.github.io/eessi-arch-guard/",
-    "job": "Reload EESSI in a Slurm task that inherited a stack loaded for another CPU or GPU, as srun from a login shell does",
-    "lang": "Zig and Python"
+    "job": "Reload EESSI and apply hardware-keyed [[env]] rules in a Slurm task that inherited a stack loaded for another CPU or GPU, as srun from a login shell does",
+    "lang": "Zig and Python",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "eessi-arch-guard"
   },
   {
     "name": "eb-local",
     "repo": "https://github.com/stackhands/eb-local",
     "docs": "https://stackhands.github.io/eb-local/",
     "job": "Build on EESSI-extend inside a Slurm job's node-local disk, compile with RPATH, list/uninstall per CPU target, and export/promote/import signed relocatable module closures",
-    "lang": "Zig"
+    "lang": "Zig",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "eb-local"
   },
   {
     "name": "eb-keep-logs",
     "repo": "https://github.com/stackhands/eb-keep-logs",
     "docs": "https://stackhands.github.io/eb-keep-logs/",
     "job": "Keep a failed EasyBuild command's own output, which --tmp-logdir does not; rotate a pipeline's log tree",
-    "lang": "Zig"
+    "lang": "Zig",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "eb-keep-logs"
   },
   {
     "name": "eb-pipeline",
     "repo": "https://github.com/stackhands/eb-pipeline",
     "docs": "https://stackhands.github.io/eb-pipeline/",
     "job": "Drive a site's EasyBuild builds and signed closure publication from one site file, through eb-stack, eb-local, eb-staged-rebuild and eb-keep-logs",
-    "lang": "Rust"
+    "lang": "Rust",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "eb-pipeline"
   },
   {
     "name": "rfc9162",
     "repo": "https://github.com/stackhands/rfc9162",
     "docs": "https://stackhands.github.io/rfc9162/",
     "job": "Append-only Merkle logs hashed as RFC 9162, with tiled storage and signed checkpoints",
-    "lang": "Rust"
+    "lang": "Rust",
+    "license": "MIT",
+    "release_kind": "binary",
+    "binary": "rfc9162-sidecar"
   },
   {
     "name": "zig-common",
     "repo": "https://github.com/stackhands/zig-common",
     "docs": "https://stackhands.github.io/zig-common/",
     "job": "The shared Zig library under the Zig tools: system calls, checked files, ELF/relocation/swap primitives, and child processes",
-    "lang": "Zig"
+    "lang": "Zig",
+    "license": "MIT",
+    "release_kind": "library"
   },
   {
     "name": "easybuild-workflow-template",
     "repo": "https://github.com/stackhands/easybuild-workflow-template",
     "docs": "https://stackhands.github.io/easybuild-workflow-template/",
-    "job": "Content-addressed Snakemake workflow template for reproducible EasyBuild user prefixes on EESSI",
-    "lang": "Snakemake and Python"
+    "job": "Content-addressed Snakemake workflow template for reproducible EasyBuild user prefixes and closure exports on EESSI",
+    "lang": "Snakemake and Python",
+    "license": "MIT",
+    "release_kind": "template"
   }
 ]

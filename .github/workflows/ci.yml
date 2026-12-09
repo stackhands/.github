@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   validate:
-    name: validate branding and workflows
+    name: validate branding, tools, installer, and workflows
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,23 +29,82 @@ jobs:
       - name: Install PyYAML
         run: python -m pip install --disable-pip-version-check 'PyYAML==6.0.2'
 
-      - name: Validate ecosystem.json, branding scripts, and workflow YAML
+      - name: Lint installer script
+        run: shellcheck scripts/install-stackhands.sh
+
+      - name: Smoke-test installer dry-run
+        run: |
+          set -euo pipefail
+          bash scripts/install-stackhands.sh --dry-run --tools all --arch x86_64
+          bash scripts/install-stackhands.sh --dry-run --tools "eb-local,eessi-arch-guard" --arch aarch64
+          rc=0
+          bash scripts/install-stackhands.sh --dry-run --tools nonexistent 2>/dev/null || rc=$?
+          test "$rc" -eq 2
+
+      - name: Validate ecosystem.json, sync.py --check, sbom.py, and workflow YAML
         run: |
           python - <<'PY'
-          import glob, json, py_compile, sys, yaml
+          import glob, json, os, py_compile, subprocess, sys, tempfile, yaml
+          from pathlib import Path
 
           with open("branding/ecosystem.json", encoding="utf-8") as fh:
               entries = json.load(fh)
           assert isinstance(entries, list) and entries, "ecosystem.json must be a non-empty list"
           seen = set()
           for entry in entries:
-              for key in ("name", "repo", "docs", "job", "lang"):
+              for key in ("name", "repo", "docs", "job", "lang", "license", "release_kind"):
                   assert isinstance(entry.get(key), str) and entry[key].strip(), f"missing {key} in {entry}"
               assert entry["name"] not in seen, f"duplicate entry: {entry['name']}"
               seen.add(entry["name"])
 
-          for py_file in sorted(glob.glob("branding/*.py")):
+          for py_file in sorted(glob.glob("branding/*.py") + glob.glob("tools/*.py")):
               py_compile.compile(py_file, doraise=True)
+
+          # Exercise branding/sync.py write + --check (pass and drift detection).
+          with tempfile.TemporaryDirectory() as td:
+              checkout = Path(td)
+              (checkout / "README.md").write_text("# eb-local\n", encoding="utf-8")
+              (checkout / "docs" / "source" / "_static").mkdir(parents=True)
+              rc_before = subprocess.run(
+                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--check"],
+                  capture_output=True, text=True,
+              ).returncode
+              assert rc_before == 1, f"expected drift before sync, got {rc_before}"
+              subprocess.run(
+                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css"],
+                  check=True,
+              )
+              subprocess.run(
+                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--check"],
+                  check=True,
+              )
+
+              # Exercise tools/sbom.py on a synthetic binary and build.zig.zon.
+              fake_bin = checkout / "eb-keep-logs-0.4.0-x86_64-linux-musl"
+              fake_bin.write_bytes(b"\x7fELFstub")
+              fake_zon = checkout / "build.zig.zon"
+              fake_zon.write_text(
+                  '.{\n'
+                  '  .name = .eb_keep_logs,\n'
+                  '  .version = "0.4.0",\n'
+                  '  .dependencies = .{\n'
+                  '    .zig_common = .{\n'
+                  '      .url = "git+https://github.com/stackhands/zig-common.git?ref=v0.16.0#0123456789abcdef0123456789abcdef01234567",\n'
+                  '      .hash = "zig_common-0.16.0-abc",\n'
+                  '    },\n'
+                  '  },\n'
+                  '}\n',
+                  encoding="utf-8",
+              )
+              out = subprocess.check_output(
+                  [sys.executable, "tools/sbom.py", "--binary", str(fake_bin), "--zon", str(fake_zon), "--zig", "0.17.1", "--commit", "deadbeef"],
+                  text=True,
+              )
+              sbom_doc = json.loads(out)
+              assert sbom_doc["bomFormat"] == "CycloneDX"
+              assert sbom_doc["metadata"]["component"]["name"] == "eb-keep-logs"
+              assert sbom_doc["metadata"]["component"]["version"] == "0.4.0"
+              assert len(sbom_doc["components"]) == 2
 
           yaml_files = sorted(
               glob.glob(".github/workflows/*.yml")
@@ -57,5 +116,5 @@ jobs:
               with open(yfile, encoding="utf-8") as fh:
                   doc = yaml.safe_load(fh)
               assert isinstance(doc, dict), f"expected mapping in {yfile}"
-          print(f"Validated {len(entries)} ecosystem entries and {len(yaml_files)} YAML files.")
+          print(f"Validated {len(entries)} ecosystem entries, sync.py --check, tools/sbom.py, and {len(yaml_files)} YAML files.")
           PY

@@ -1,10 +1,12 @@
-# stackhands branding
+# stackhands branding and shared tooling
 
-One source for the logos and the cross-links between the stackhands tools.
+One source for the logos, cross-links, deterministic Zig SBOMs, and release installation across the stackhands tools.
 
-- `ecosystem.json`: every tool, its repository, its documentation site and its job.
-- `logos.py`: the tool logos, one family in the style of the eb-stack mark: a mark on a tile, light and dark wordmarks, a favicon.
-- `sync.py NAME CHECKOUT [--static DIR]`: writes a tool's logos to `branding/logo/` (and `DIR`), the table of tools between the `stackhands:begin`/`end` markers in its README and docs pages, and the "stackhands" navbar entry in its Sphinx `conf.py`.
-- `scaffold_docs.py NAME CHECKOUT`: a small Shibuya site for a tool whose README is its manual, with a GitHub Pages workflow.
+- `branding/ecosystem.json`: every tool, its repository, documentation site, job, license, and release metadata.
+- `branding/logos.py`: the tool logos, one family in the style of the eb-stack mark: a mark on a tile, light and dark wordmarks, a favicon.
+- `branding/sync.py NAME CHECKOUT [--static DIR] [--sync-css] [--check]`: writes a tool's logos to `branding/logo/` (and `DIR`), the table of tools between the `stackhands:begin`/`end` markers in its README and docs pages, and the "stackhands" navbar entry in its Sphinx `conf.py`. Pass `--check` to verify there is no drift without modifying files.
+- `branding/scaffold_docs.py NAME CHECKOUT`: a small Shibuya site for a tool whose README is its manual, with a GitHub Pages workflow.
+- `tools/sbom.py`: parameterized deterministic CycloneDX 1.6 SBOM generator for any stackhands Zig release binary (`--binary`, `--zon`, `--zig`, `--commit`, optional `--name`, `--repo`, `--license`).
+- `scripts/install-stackhands.sh`: downloads verified static Linux releases (`x86_64` or `aarch64`) for one or all stackhands tools with mandatory `SHA256SUMS` verification (`--dry-run` previews without downloading).
 
-After a change to `ecosystem.json` or `logos.py`, run `sync.py` in each checkout and commit there.
+After a change to `branding/ecosystem.json` or `branding/logos.py`, run `branding/sync.py` in each checkout (and verify with `--check`) and commit there.
