@@ -59,6 +59,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          mkdir -p changelog.d
           name=not-a-fragment.md
           printf '%s\n' 'This name has no fragment type.' > "changelog.d/$name"
           set +e
