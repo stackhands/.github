@@ -1,6 +1,6 @@
-"""Write the shared stackhands branding into one tool's checkout.
+"""Write or verify the shared stackhands branding in one tool's checkout.
 
-    python3 branding/sync.py NAME CHECKOUT [--static DIR] [--sync-css]
+    python3 branding/sync.py NAME CHECKOUT [--static DIR] [--sync-css] [--check]
 
 - branding/logo/: mark, dark mark, light and dark wordmarks, favicon;
 - DIR (a docs static directory, relative to CHECKOUT), if given: the same files;
@@ -9,15 +9,16 @@
   with its docs and repository, the tool itself marked;
 - every *.md under docs/ that holds the README markers: the same table;
 - every *.py under docs/ that holds the ecosystem markers: the Shibuya
-  "stackhands" navbar entry listing the portal and the other tools.
+  "stackhands" navbar entry listing the portal and the other tools;
+- --check: do not modify files; print any drifted files and exit 1 if drift exists.
 
 ecosystem.json is the one list of tools, links and jobs.
 """
 
+import argparse
 import json
 import os
 import re
-import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,7 +32,7 @@ PORTAL_SUMMARY = "Hands-on HPC guide and side-by-side comparison of stackhands a
 
 
 def tools():
-    with open(os.path.join(HERE, "ecosystem.json")) as handle:
+    with open(os.path.join(HERE, "ecosystem.json"), encoding="utf-8") as handle:
         return json.load(handle)
 
 
@@ -82,19 +83,37 @@ def nav_block(name, indent):
     return "\n".join(lines)
 
 
-def write_logos(name, dest):
-    os.makedirs(dest, exist_ok=True)
+def logo_files(name):
     glyph, desc = logos.TOOLS[name]
-    files = {
+    return {
         "mark.svg": logos.mark(name, glyph, desc, logos.LIGHT, logos.LIGHT["tile"]),
         "mark-dark.svg": logos.mark(name, glyph, desc, logos.DARK, logos.DARK["tile"]),
         "logo-light.svg": logos.wordmark(name, glyph, desc, logos.LIGHT, "light"),
         "logo-dark.svg": logos.wordmark(name, glyph, desc, logos.DARK, "dark"),
         "favicon.svg": logos.favicon(name, glyph, logos.LIGHT),
     }
-    for fname, text in files.items():
-        with open(os.path.join(dest, fname), "w") as handle:
-            handle.write(text)
+
+
+def _sync_text(path, expected, check, drifted):
+    existing = None
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as handle:
+            existing = handle.read()
+    if existing == expected:
+        return
+    if check:
+        drifted.append(path)
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(expected)
+
+
+def write_logos(name, dest, check=False, drifted=None):
+    if drifted is None:
+        drifted = []
+    for fname, text in logo_files(name).items():
+        _sync_text(os.path.join(dest, fname), text, check, drifted)
 
 
 def replace_between(text, begin, end, block):
@@ -104,47 +123,68 @@ def replace_between(text, begin, end, block):
     return pattern.sub(lambda _m: block, text, count=1)
 
 
-def main(argv):
-    name, checkout = argv[0], argv[1]
-    static = argv[argv.index("--static") + 1] if "--static" in argv else None
-    sync_css = "--sync-css" in argv
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("name", help="Tool name from branding/ecosystem.json")
+    parser.add_argument("checkout", help="Path to the tool repository checkout")
+    parser.add_argument("--static", default=None, help="Docs static directory relative to checkout")
+    parser.add_argument("--sync-css", action="store_true", help="Also sync branding/stackhands.css into --static")
+    parser.add_argument("--check", action="store_true", help="Check for drift without modifying files")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    name, checkout = args.name, args.checkout
+    drifted = []
+
     if name in logos.TOOLS:
-        write_logos(name, os.path.join(checkout, "branding", "logo"))
-        if static:
-            write_logos(name, os.path.join(checkout, static))
-    if static and sync_css:
+        write_logos(name, os.path.join(checkout, "branding", "logo"), check=args.check, drifted=drifted)
+        if args.static:
+            write_logos(name, os.path.join(checkout, args.static), check=args.check, drifted=drifted)
+    if args.static and args.sync_css:
         css_src = os.path.join(HERE, "stackhands.css")
-        css_dst = os.path.join(checkout, static, "stackhands.css")
-        os.makedirs(os.path.dirname(css_dst), exist_ok=True)
-        shutil.copyfile(css_src, css_dst)
+        with open(css_src, encoding="utf-8") as handle:
+            css_text = handle.read()
+        _sync_text(os.path.join(checkout, args.static, "stackhands.css"), css_text, args.check, drifted)
+
     readme = os.path.join(checkout, "README.md")
-    text = open(readme).read()
+    with open(readme, encoding="utf-8") as handle:
+        text = handle.read()
     new = replace_between(text, BEGIN, END, readme_block(name))
     if new is None:
         new = text.rstrip("\n") + "\n\n" + readme_block(name) + "\n"
-    with open(readme, "w") as handle:
-        handle.write(new)
+    _sync_text(readme, new, args.check, drifted)
+
     docs_dir = os.path.join(checkout, "docs")
     if os.path.isdir(docs_dir):
         for root, _dirs, files in os.walk(docs_dir):
-            for f in files:
+            for f in sorted(files):
                 path = os.path.join(root, f)
                 if f.endswith(".md"):
-                    text = open(path).read()
+                    with open(path, encoding="utf-8") as handle:
+                        text = handle.read()
                     new = replace_between(text, BEGIN, END, readme_block(name))
-                    if new is not None and new != text:
-                        with open(path, "w") as handle:
-                            handle.write(new)
+                    if new is not None:
+                        _sync_text(path, new, args.check, drifted)
                     continue
                 if not f.endswith(".py"):
                     continue
-                text = open(path).read()
+                with open(path, encoding="utf-8") as handle:
+                    text = handle.read()
                 found = re.search(r"^([ \t]*)" + re.escape(PY_BEGIN), text, re.M)
                 if not found:
                     continue
-                with open(path, "w") as handle:
-                    handle.write(replace_between(text, PY_BEGIN, PY_END, nav_block(name, len(found.group(1)))))
+                new = replace_between(text, PY_BEGIN, PY_END, nav_block(name, len(found.group(1))))
+                if new is not None:
+                    _sync_text(path, new, args.check, drifted)
+
+    if args.check and drifted:
+        for path in drifted:
+            print(f"drift: {path}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    raise SystemExit(main())

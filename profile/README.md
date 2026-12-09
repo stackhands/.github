@@ -73,4 +73,4 @@ The tools call each other through their command lines, so a site can adopt one w
 
 Every `stackhands` documentation site is authored in Org-mode (`docs/orgmode/`), organized along the four Diátaxis quadrants (Tutorials, How-to guides, Explanation, Reference), and built with Sphinx and the Shibuya theme. Each repository's landing page opens with a direct comparison against stock EasyBuild, EESSI or Slurm so you can verify when the tool helps and when stock tooling is enough.
 
-The shared logos, CSS, ecosystem table and navbar links are generated from [`branding/`](https://github.com/stackhands/.github/tree/main/branding).
+The shared logos, CSS, ecosystem table, navbar links, Zig CycloneDX SBOM helper (`tools/sbom.py`), and verified release installer (`scripts/install-stackhands.sh`) live in [`stackhands/.github`](https://github.com/stackhands/.github).
