@@ -40,6 +40,25 @@ jobs:
           rc=0
           bash scripts/install-stackhands.sh --dry-run --tools nonexistent 2>/dev/null || rc=$?
           test "$rc" -eq 2
+          # A pinned version reaches the release-by-tag URL, from an argument
+          # and from the environment.
+          digest=$(printf 'a%.0s' $(seq 64))
+          bash scripts/install-stackhands.sh --dry-run --tools eb-local \
+            --version eb-local=v3.14.1 --sha256 "eb-local=${digest}" \
+            | grep -F "releases/tags/v3.14.1, sha256 ${digest}"
+          STACKHANDS_EB_LOCAL_VERSION=v3.14.0 bash scripts/install-stackhands.sh --dry-run --tools eb-local \
+            | grep -F "releases/tags/v3.14.0, sha256 not pinned"
+          # Refused: a digest without a version, a malformed digest, a pin for
+          # an unknown tool, a version that is not a tag name.
+          for bad in "--sha256 eb-local=${digest}" \
+                     "--version eb-local=v1 --sha256 eb-local=abcd" \
+                     "--version nope=v1" \
+                     "--version eb-local=v1/../x"; do
+            rc=0
+            # shellcheck disable=SC2086
+            bash scripts/install-stackhands.sh --dry-run --tools eb-local $bad 2>/dev/null || rc=$?
+            test "$rc" -eq 2
+          done
 
       - name: Validate ecosystem.json, sync.py --check, sbom.py, and workflow YAML
         run: |
