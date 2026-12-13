@@ -35,11 +35,24 @@ inputs:
 runs:
   using: composite
   steps:
+    # Inputs reach the script as environment variables, never as text pasted
+    # into it, so an input holding quotes or $( ) stays data.
     - shell: bash
+      env:
+        IN_PYTHONPATH: ${{ inputs.pythonpath }}
+        IN_PARSER_REF: ${{ inputs.parser_ref }}
+        IN_PARSER_MODULE: ${{ inputs.parser_module }}
+        IN_PARSER_FUNCTION: ${{ inputs.parser_function }}
+        IN_PROG: ${{ inputs.prog }}
+        IN_COMPLETIONS_DIR: ${{ inputs.out_completions_dir }}
+        IN_MAN_DIR: ${{ inputs.out_man_dir }}
+        IN_BASH_FILE: ${{ inputs.out_bash_file }}
+        IN_ZSH_FILE: ${{ inputs.out_zsh_file }}
+        IN_MAN_FILE: ${{ inputs.out_man_file }}
       run: |
         set -euo pipefail
         python -m pip install "shtab==1.7.2" "argparse-manpage==4.6"
-        install -d "${{ inputs.out_completions_dir }}" "${{ inputs.out_man_dir }}"
-        PYTHONPATH="${{ inputs.pythonpath }}" shtab --shell bash --prog "${{ inputs.prog }}" "${{ inputs.parser_ref }}" > "${{ inputs.out_completions_dir }}/${{ inputs.out_bash_file }}"
-        PYTHONPATH="${{ inputs.pythonpath }}" shtab --shell zsh --prog "${{ inputs.prog }}" "${{ inputs.parser_ref }}" > "${{ inputs.out_completions_dir }}/${{ inputs.out_zsh_file }}"
-        PYTHONPATH="${{ inputs.pythonpath }}" argparse-manpage --module "${{ inputs.parser_module }}" --function "${{ inputs.parser_function }}" --prog "${{ inputs.prog }}" --output "${{ inputs.out_man_dir }}/${{ inputs.out_man_file }}"
+        install -d "$IN_COMPLETIONS_DIR" "$IN_MAN_DIR"
+        PYTHONPATH="$IN_PYTHONPATH" shtab --shell bash --prog "$IN_PROG" "$IN_PARSER_REF" > "$IN_COMPLETIONS_DIR/$IN_BASH_FILE"
+        PYTHONPATH="$IN_PYTHONPATH" shtab --shell zsh --prog "$IN_PROG" "$IN_PARSER_REF" > "$IN_COMPLETIONS_DIR/$IN_ZSH_FILE"
+        PYTHONPATH="$IN_PYTHONPATH" argparse-manpage --module "$IN_PARSER_MODULE" --function "$IN_PARSER_FUNCTION" --prog "$IN_PROG" --output "$IN_MAN_DIR/$IN_MAN_FILE"
