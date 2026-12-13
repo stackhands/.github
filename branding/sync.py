@@ -1,10 +1,14 @@
 """Write or verify the shared stackhands branding in one tool's checkout.
 
-    python3 branding/sync.py NAME CHECKOUT [--static DIR] [--sync-css] [--check]
+    python3 branding/sync.py NAME CHECKOUT [--static DIR] [--templates DIR] [--sync-css] [--sync-analytics] [--check]
 
 - branding/logo/: mark, dark mark, light and dark wordmarks, favicon;
 - DIR (a docs static directory, relative to CHECKOUT), if given: the same files;
 - --sync-css: also copy branding/stackhands.css into DIR;
+- --templates DIR (or auto-detected docs/source/_templates or docs/_templates
+  when --sync-analytics is passed): write Shibuya partials/extra-head.html
+  (preserving existing head entries via antics markers) and partials/site-foot.html
+  with Antics analytics and TurtleTech attribution;
 - README.md: the block between the stackhands markers, a table of every tool
   with its docs and repository, the tool itself marked;
 - every *.md under docs/ that holds the README markers: the same table;
@@ -26,14 +30,197 @@ sys.path.insert(0, HERE)
 import logos  # noqa: E402
 
 BEGIN, END = "<!-- stackhands:begin -->", "<!-- stackhands:end -->"
+ANTICS_BEGIN, ANTICS_END = "<!-- antics:begin -->", "<!-- antics:end -->"
 PY_BEGIN, PY_END = "# stackhands:begin", "# stackhands:end"
 PORTAL_URL = "https://supersurf.rgoswami.me/"
 PORTAL_SUMMARY = "Hands-on HPC guide and side-by-side comparison of stackhands against stock EasyBuild, EESSI and Slurm"
+
+SITE_FOOT_HTML = """<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div
+      style="
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+        color: var(--sy-c-text-weak);
+        font-size: 0.9em;
+      "
+    >
+      <div
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 1rem;
+          align-items: center;
+        "
+      >
+        {# Antics #}
+        <span style="display: inline-flex; align-items: center; gap: 0.3em">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M7,20H4V4h3V20z M14,20h-3V12h3V20z M21,20h-3V8h3V20z" />
+          </svg>
+          <span
+            >Analytics by
+            <a
+              href="https://antics.turtletech.us/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: inherit; text-decoration: underline"
+              >Antics</a
+            ></span
+          >
+        </span>
+
+        {# TurtleTech #}
+        <span style="display: inline-flex; align-items: center; gap: 0.3em">
+          <span>provided by</span>
+          <span style="display: inline-flex; align-items: center; gap: 0.3em">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="1.2em"
+              height="1.2em"
+              viewBox="0 0 64 64"
+              aria-hidden="true"
+            >
+              <g fill-rule="evenodd">
+                <ellipse cx="32" cy="11" fill="#80D25B" rx="7" ry="9" />
+                <path
+                  fill="#80D25B"
+                  d="M20.302104,46 C20.302104,46 17.1330329,55.8812548 20.6828149,59.7817355 C24.232597,63.6822162 26.8008673,63.215359 26.8008673,53.7414927 C26.8008673,44.2676263 20.302104,46 20.302104,46 Z"
+                />
+                <path
+                  fill="#80D25B"
+                  d="M38.302104,46 C38.302104,46 35.1330329,55.8812548 38.6828149,59.7817355 C42.232597,63.6822162 44.8008673,63.215359 44.8008673,53.7414927 C44.8008673,44.2676263 38.302104,46 38.302104,46 Z"
+                  transform="matrix(-1 0 0 1 81.8 0)"
+                />
+                <path
+                  fill="#80D25B"
+                  d="M20.6227767,21.2218684 C20.6227767,21.2218684 13.956214,15.3844007 10.091955,16.0534044 C6.22769598,16.722408 6,22.2124633 6,23.9992899 C6,25.7861165 7.78917398,37.3159836 9.78726488,36.4967476 C11.7853558,35.6775115 13.7411938,27.959322 13.7411938,27.959322 15.6510232,30.2287702 18.609193,30.4630388"
+                />
+                <path
+                  fill="#80D25B"
+                  d="M57.6227767,21.2218684 C57.6227767,21.2218684 50.956214,15.3844007 47.091955,16.0534044 C43.227696,16.722408 43,22.2124633 43,23.9992899 C43,25.7861165 44.789174,37.3159836 46.7872649,36.4967476 C48.7853558,35.6775115 50.7411938,27.959322 50.7411938,27.959322 52.6510232,30.2287702 55.609193,30.4630388"
+                  transform="matrix(-1 0 0 1 100.623 0)"
+                />
+                <path
+                  fill="#BD7575"
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  d="M32,53 C40.836556,53 48,44.4934102 48,34 C48,23.5065898 46.6814044,17 32,17 C17.3185956,17 16,23.5065898 16,34 C16,44.4934102 23.163444,53 32,53 Z"
+                />
+                <polygon
+                  fill="#BD7575"
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  points="32 22 38.928 26 38.928 34 32 38 25.072 34 25.072 26"
+                />
+                <path
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  d="M30,8 C28.8954305,8 28,8.8954305 28,10"
+                />
+                <path
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  d="M36,8 C34.8954305,8 34,8.8954305 34,10"
+                  transform="matrix(-1 0 0 1 70 0)"
+                />
+                <path
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  d="M32.1194396 38.1881507L32.1194396 52.4125899M32.0164956 21.7467197L32.0164956 17M25.2141026 26.0041506L17.737148 23.0721126M25.1254173 34.1534318L16.7659494 38.8876521"
+                />
+                <path
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  d="M46.2141026,26.0041506 L38.737148,23.0721126"
+                  transform="matrix(-1 0 0 1 84.951 0)"
+                />
+                <path
+                  stroke="#595959"
+                  stroke-linecap="round"
+                  stroke-width="2"
+                  d="M47.1254173,34.1534318 L38.7659494,38.8876521"
+                  transform="matrix(-1 0 0 1 85.891 0)"
+                />
+              </g>
+            </svg>
+            <a
+              href="https://turtletech.us/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="color: inherit; text-decoration: underline"
+              >TurtleTech ehf</a
+            >
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      {% include "components/foot-copyright.html" %} {% include
+      "partials/foot-socials.html" %}
+    </div>
+  </div>
+</footer>
+"""
 
 
 def tools():
     with open(os.path.join(HERE, "ecosystem.json"), encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def tool_entry(name):
+    return next((t for t in tools() if t["name"] == name), None)
+
+
+def antics_head_block(name):
+    entry = tool_entry(name) or {}
+    token = entry.get("antics_token")
+    token_attr = f' data-token="{token}"' if token else ""
+    return "\n".join([
+        ANTICS_BEGIN,
+        f'<script defer src="https://antics-api.turtletech.us/antics.js"{token_attr}></script>',
+        "<script>window.antics=window.antics||{event:function(){}};document.addEventListener('click',function(e){var a=e.target.closest('a');if(a&&a.hostname&&a.hostname!==location.hostname)antics.event('Outbound Link',{url:a.href});});</script>",
+        ANTICS_END,
+    ])
+
+
+def write_analytics_templates(name, templates_dir, check=False, drifted=None):
+    if drifted is None:
+        drifted = []
+    partials_dir = os.path.join(templates_dir, "partials")
+    head_path = os.path.join(partials_dir, "extra-head.html")
+    block = antics_head_block(name)
+    if os.path.isfile(head_path):
+        with open(head_path, encoding="utf-8") as handle:
+            existing = handle.read()
+        updated = replace_between(existing, ANTICS_BEGIN, ANTICS_END, block)
+        if updated is None:
+            updated = existing.rstrip("\n") + "\n" + block + "\n"
+    else:
+        updated = block + "\n"
+    _sync_text(head_path, updated, check, drifted)
+    foot_path = os.path.join(partials_dir, "site-foot.html")
+    _sync_text(foot_path, SITE_FOOT_HTML, check, drifted)
 
 
 def readme_block(name):
@@ -128,7 +315,9 @@ def parse_args(argv):
     parser.add_argument("name", help="Tool name from branding/ecosystem.json")
     parser.add_argument("checkout", help="Path to the tool repository checkout")
     parser.add_argument("--static", default=None, help="Docs static directory relative to checkout")
+    parser.add_argument("--templates", default=None, help="Docs templates directory relative to checkout")
     parser.add_argument("--sync-css", action="store_true", help="Also sync branding/stackhands.css into --static")
+    parser.add_argument("--sync-analytics", action="store_true", help="Also sync Shibuya Antics analytics templates")
     parser.add_argument("--check", action="store_true", help="Check for drift without modifying files")
     return parser.parse_args(argv)
 
@@ -147,6 +336,17 @@ def main(argv=None):
         with open(css_src, encoding="utf-8") as handle:
             css_text = handle.read()
         _sync_text(os.path.join(checkout, args.static, "stackhands.css"), css_text, args.check, drifted)
+    if args.sync_analytics or args.templates is not None:
+        templates = args.templates
+        if templates is None:
+            for candidate in ("docs/source/_templates", "docs/_templates"):
+                if os.path.isfile(os.path.join(checkout, os.path.dirname(candidate), "conf.py")):
+                    templates = candidate
+                    break
+        if templates is not None:
+            write_analytics_templates(
+                name, os.path.join(checkout, templates), check=args.check, drifted=drifted
+            )
 
     readme = os.path.join(checkout, "README.md")
     with open(readme, encoding="utf-8") as handle:

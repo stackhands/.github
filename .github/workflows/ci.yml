@@ -73,6 +73,8 @@ jobs:
           for entry in entries:
               for key in ("name", "repo", "docs", "job", "lang", "license", "release_kind"):
                   assert isinstance(entry.get(key), str) and entry[key].strip(), f"missing {key} in {entry}"
+              if "stackhands.github.io/" in entry["docs"]:
+                  assert isinstance(entry.get("antics_token"), str) and len(entry["antics_token"]) == 32, f"missing/invalid antics_token in {entry}"
               assert entry["name"] not in seen, f"duplicate entry: {entry['name']}"
               seen.add(entry["name"])
 
@@ -84,19 +86,22 @@ jobs:
               checkout = Path(td)
               (checkout / "README.md").write_text("# eb-local\n", encoding="utf-8")
               (checkout / "docs" / "source" / "_static").mkdir(parents=True)
+              (checkout / "docs" / "source" / "conf.py").write_text("html_theme = 'shibuya'\n", encoding="utf-8")
               rc_before = subprocess.run(
-                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--check"],
+                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--sync-analytics", "--check"],
                   capture_output=True, text=True,
               ).returncode
               assert rc_before == 1, f"expected drift before sync, got {rc_before}"
               subprocess.run(
-                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css"],
+                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--sync-analytics"],
                   check=True,
               )
               subprocess.run(
-                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--check"],
+                  [sys.executable, "branding/sync.py", "eb-local", str(checkout), "--static", "docs/source/_static", "--sync-css", "--sync-analytics", "--check"],
                   check=True,
               )
+              head_html = (checkout / "docs" / "source" / "_templates" / "partials" / "extra-head.html").read_text(encoding="utf-8")
+              assert 'data-token="6550f59ed4da4d9e801d82348fa33ffc"' in head_html
 
               # Exercise tools/sbom.py on a synthetic binary and build.zig.zon.
               fake_bin = checkout / "eb-keep-logs-0.4.0-x86_64-linux-musl"
