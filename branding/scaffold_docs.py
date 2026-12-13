@@ -29,6 +29,7 @@ exclude_patterns = ["_build"]
 
 html_theme = "shibuya"
 html_title = "{name}"
+templates_path = ["_templates"]
 html_static_path = ["_static"]
 html_favicon = "_static/favicon.svg"
 html_baseurl = "{docs}"
@@ -165,7 +166,10 @@ def main(name, checkout):
     write(os.path.join(docs, "requirements.txt"), REQUIREMENTS)
     write(os.path.join(checkout, ".github", "workflows", "pages.yml"),
           PAGES_YML.format(docs=t["docs"], extra=ZIG_DOCS if zig_api else ""))
-    subprocess.run([sys.executable, os.path.join(HERE, "sync.py"), name, checkout, "--static", "docs/_static"], check=True)
+    subprocess.run(
+        [sys.executable, os.path.join(HERE, "sync.py"), name, checkout, "--static", "docs/_static", "--templates", "docs/_templates"],
+        check=True,
+    )
 
 
 if __name__ == "__main__":
