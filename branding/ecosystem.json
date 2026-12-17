@@ -59,7 +59,7 @@
     "docs": "https://stackhands.github.io/eb-pipeline/",
     "antics_token": "73fb9bbf6acf4d8ab9e80bcc3db80e05",
     "job": "Drive a site's EasyBuild builds and signed closure publication from one site file, through eb-stack, eb-local, eb-staged-rebuild and eb-keep-logs",
-    "lang": "Rust",
+    "lang": "Zig",
     "license": "MIT",
     "release_kind": "binary",
     "binary": "eb-pipeline"
