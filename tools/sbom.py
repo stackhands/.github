@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import sys
 import uuid
+from urllib.parse import quote
 
 GITHUB = re.compile(r'^git\+https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?(?:\?ref=([^#]+))?#(.+)$')
 DEP_HEAD = re.compile(r'\.(\w+)\s*=\s*\.\{')
@@ -120,22 +121,38 @@ def dependencies(text):
         if not gm:
             raise SystemExit(f"dependency {name}: cannot name {url} as a package URL")
         repo, tag, commit = gm.groups()
-        if tag and re.fullmatch(r'v\d.*', tag):
-            ref = tag
-        elif re.fullmatch(r'[0-9a-f]{40}', commit):
+        hashes = None
+        if re.fullmatch(r'[0-9a-f]{40}', commit):
+            # A tag in the same URL is movable. The fragment commit is the identity.
             ref = commit
+            version = commit
+            hashes = [{"alg": "SHA-1", "content": commit}]
+        elif tag and re.fullmatch(r'v\d.*', tag):
+            ref = tag
+            version = tag[1:]
+        elif re.fullmatch(r'v\d.*', commit or ""):
+            ref = commit
+            version = commit[1:]
         else:
             ref = tag or commit
-        version = ref[1:] if re.fullmatch(r'v\d.*', ref) else ref
-        deps.append({
+            version = ref[1:] if re.fullmatch(r'v\d.*', ref) else ref
+        encoded = quote(ref, safe="")
+        purl = f"pkg:github/{repo}@{encoded}"
+        properties = [{"name": "zig:package-hash", "value": zhash}]
+        if tag:
+            properties.append({"name": "git:tag", "value": tag})
+        dep = {
             "type": "library",
-            "bom-ref": f"pkg:github/{repo}@{ref}",
+            "bom-ref": purl,
             "name": repo.split("/")[1],
             "version": version,
-            "purl": f"pkg:github/{repo}@{ref}",
+            "purl": purl,
             "externalReferences": [{"type": "vcs", "url": f"https://github.com/{repo}"}],
-            "properties": [{"name": "zig:package-hash", "value": zhash}],
-        })
+            "properties": properties,
+        }
+        if hashes is not None:
+            dep["hashes"] = hashes
+        deps.append(dep)
     return deps
 
 
@@ -148,7 +165,16 @@ def sbom(binary, zon_text, zig, commit, *, name=None, repo=None, license_id="MIT
     if target is None:
         prefix = f"{pkg_name}-{version}-"
         target = binary.name.split(prefix, 1)[-1] if prefix in binary.name else "linux-musl"
-    me = f"pkg:github/{pkg_repo}@v{version}"
+    props = [
+        {"name": "file", "value": binary.name},
+        {"name": "target", "value": target},
+        {"name": "commit", "value": commit},
+    ]
+    if re.fullmatch(r'[0-9a-f]{40}', commit):
+        me = f"pkg:github/{pkg_repo}@{quote(commit, safe='')}"
+        props.append({"name": "zig:package-version", "value": version})
+    else:
+        me = f"pkg:github/{pkg_repo}@v{quote(version, safe='')}"
     deps = dependencies(zon_text)
     musl = {
         "type": "library",
@@ -173,11 +199,7 @@ def sbom(binary, zon_text, zig, commit, *, name=None, repo=None, license_id="MIT
                 "hashes": [{"alg": "SHA-256", "content": digest}],
                 "licenses": [{"license": {"id": license_id}}],
                 "externalReferences": [{"type": "vcs", "url": f"https://github.com/{pkg_repo}"}],
-                "properties": [
-                    {"name": "file", "value": binary.name},
-                    {"name": "target", "value": target},
-                    {"name": "commit", "value": commit},
-                ],
+                "properties": props,
             },
             "tools": {"components": [{
                 "type": "application",

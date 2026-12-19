@@ -11,47 +11,13 @@ the included part of the README must be absolute.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
+import yaml
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-
-CONF = '''"""Sphinx configuration for the {name} documentation."""
-
-project = "{name}"
-author = "{name} developers"
-copyright = "Copyright (c) {name} developers"
-
-extensions = ["myst_parser", "sphinx_copybutton"]
-myst_enable_extensions = ["colon_fence", "deflist"]
-myst_heading_anchors = 3
-exclude_patterns = ["_build"]
-
-html_theme = "shibuya"
-html_title = "{name}"
-templates_path = ["_templates"]
-html_static_path = ["_static"]
-html_favicon = "_static/favicon.svg"
-html_baseurl = "{docs}"
-html_theme_options = {{
-    "github_url": "{repo}",
-    "accent_color": "teal",
-    "dark_code": True,
-    "light_logo": "_static/logo-light.svg",
-    "dark_logo": "_static/logo-dark.svg",
-    "nav_links": [
-        # stackhands:begin
-        # stackhands:end
-    ],
-}}
-html_context = {{
-    "source_type": "github",
-    "source_user": "stackhands",
-    "source_repo": "{name}",
-    "source_version": "main",
-    "source_docs_path": "/docs/",
-}}
-'''
 
 INDEX = '''# {name}
 
@@ -83,7 +49,7 @@ INDEX = '''# {name}
 
 PAGES_YML = '''name: pages
 # Build the documentation with warnings as errors; on main, publish it to
-# {docs}
+# __DOCS_YAML__
 on:
   push:
     branches: [main]
@@ -91,7 +57,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages-${{{{ github.ref }}}}
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -106,7 +72,7 @@ jobs:
           python-version: "3.14"
       - run: python -m pip install -r docs/requirements.txt
       - run: python -m sphinx -W -b html docs docs/_build/html
-{extra}      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+__EXTRA__      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: docs/_build/html
@@ -120,7 +86,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{{{ steps.deployment.outputs.page_url }}}}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.0
@@ -139,9 +105,18 @@ sphinx-copybutton==0.5.2
 """
 
 
+_SAFE = re.compile(r"^[A-Za-z0-9._:/-]+$")
+
+
+def require_safe(label, value):
+    if not isinstance(value, str) or not _SAFE.fullmatch(value):
+        raise SystemExit(f"refusing unsafe {label}")
+    return value
+
+
 def tool(name):
-    with open(os.path.join(HERE, "ecosystem.json")) as handle:
-        return next(t for t in json.load(handle) if t["name"] == name)
+    import sync
+    return next(t for t in sync.tools() if t["name"] == name)
 
 
 def write(path, text):
@@ -150,22 +125,71 @@ def write(path, text):
         handle.write(text)
 
 
+def render_conf(name, docs, repo):
+    return f'''"""Sphinx configuration for the {name} documentation."""
+
+project = {json.dumps(name)}
+author = {json.dumps(name + " developers")}
+copyright = {json.dumps("Copyright (c) " + name + " developers")}
+
+extensions = ["myst_parser", "sphinx_copybutton"]
+myst_enable_extensions = ["colon_fence", "deflist"]
+myst_heading_anchors = 3
+exclude_patterns = ["_build"]
+
+html_theme = "shibuya"
+html_title = {json.dumps(name)}
+templates_path = ["_templates"]
+html_static_path = ["_static"]
+html_favicon = "_static/favicon.svg"
+html_baseurl = {json.dumps(docs)}
+html_theme_options = {{
+    "github_url": {json.dumps(repo)},
+    "accent_color": "teal",
+    "dark_code": True,
+    "light_logo": "_static/logo-light.svg",
+    "dark_logo": "_static/logo-dark.svg",
+    "nav_links": [
+        # stackhands:begin
+        # stackhands:end
+    ],
+}}
+html_context = {{
+    "source_type": "github",
+    "source_user": "stackhands",
+    "source_repo": {json.dumps(name)},
+    "source_version": "main",
+    "source_docs_path": "/docs/",
+}}
+'''
+
+
+def render_pages(docs, extra):
+    quoted = yaml.safe_dump(docs, default_style='"').strip()
+    if "\n" in quoted:
+        raise SystemExit("refusing docs value that does not fit one YAML scalar")
+    return PAGES_YML.replace("__DOCS_YAML__", quoted).replace("__EXTRA__", extra)
+
+
 def main(name, checkout):
+    name = require_safe("name", name)
     t = tool(name)
+    docs_url = require_safe("docs", t["docs"])
+    repo = require_safe("repo", t["repo"])
     docs = os.path.join(checkout, "docs")
     pages = []
-    for src, page, title in (("COMPAT.md", "compat", "Compatibility"), ("RELEASING.md", "releasing", "Releasing")):
+    for src, page, _title in (("COMPAT.md", "compat", "Compatibility"), ("RELEASING.md", "releasing", "Releasing")):
         if os.path.exists(os.path.join(checkout, src)):
             write(os.path.join(docs, page + ".md"), f"```{{include}} ../{src}\n```\n")
             pages.append(page)
     zig_api = name == "zig-common"
     more = ("\nThe Zig API reference, generated by `zig build docs` from the doc comments, is at "
-            f"[api/]({t['docs']}api/).\n") if zig_api else ""
-    write(os.path.join(docs, "conf.py"), CONF.format(name=name, docs=t["docs"], repo=t["repo"]))
+            f"[api/]({docs_url}api/).\n") if zig_api else ""
+    write(os.path.join(docs, "conf.py"), render_conf(name, docs_url, repo))
     write(os.path.join(docs, "index.md"), INDEX.format(name=name, pages="\n".join(pages), more=more))
     write(os.path.join(docs, "requirements.txt"), REQUIREMENTS)
     write(os.path.join(checkout, ".github", "workflows", "pages.yml"),
-          PAGES_YML.format(docs=t["docs"], extra=ZIG_DOCS if zig_api else ""))
+          render_pages(docs_url, ZIG_DOCS if zig_api else ""))
     subprocess.run(
         [sys.executable, os.path.join(HERE, "sync.py"), name, checkout, "--static", "docs/_static", "--templates", "docs/_templates"],
         check=True,
