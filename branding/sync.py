@@ -20,6 +20,7 @@ ecosystem.json is the one list of tools, links and jobs.
 """
 
 import argparse
+import html
 import json
 import os
 import re
@@ -183,9 +184,55 @@ SITE_FOOT_HTML = """<footer class="sy-foot">
 """
 
 
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_HTTPS_RE = re.compile(r"^https://[A-Za-z0-9._:/-]+$")
+_TOOLS = None
+
+
+def _reject_controls(value, where):
+    if isinstance(value, str):
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+            raise SystemExit(f"ecosystem.json {where} contains a control character")
+    elif isinstance(value, list):
+        for item in value:
+            _reject_controls(item, where)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _reject_controls(key, where)
+            _reject_controls(item, where)
+
+
+def load_tools(path):
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, list):
+        raise SystemExit("ecosystem.json must be a list")
+    _reject_controls(data, path)
+    return data
+
+
 def tools():
-    with open(os.path.join(HERE, "ecosystem.json"), encoding="utf-8") as handle:
-        return json.load(handle)
+    global _TOOLS
+    if _TOOLS is None:
+        _TOOLS = load_tools(os.path.join(HERE, "ecosystem.json"))
+    return _TOOLS
+
+
+def _json_string(value):
+    if not isinstance(value, str):
+        raise SystemExit("ecosystem.json field is not a string")
+    return json.dumps(value, ensure_ascii=True)
+
+
+def _md_cell(value):
+    text = html.escape(str(value), quote=True)
+    return text.replace("|", "\\|").replace("`", "\\`")
+
+
+def _https(value, label):
+    if not isinstance(value, str) or not _HTTPS_RE.fullmatch(value):
+        raise SystemExit(f"refusing unsafe {label}")
+    return value
 
 
 def tool_entry(name):
@@ -195,7 +242,11 @@ def tool_entry(name):
 def antics_head_block(name):
     entry = tool_entry(name) or {}
     token = entry.get("antics_token")
-    token_attr = f' data-token="{token}"' if token else ""
+    token_attr = ""
+    if token:
+        if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token):
+            raise SystemExit(f"refusing unsafe antics token for {name}")
+        token_attr = f' data-token="{html.escape(token, quote=True)}"'
     return "\n".join([
         ANTICS_BEGIN,
         f'<script defer src="https://antics-api.turtletech.us/antics.js"{token_attr}></script>',
@@ -226,8 +277,12 @@ def write_analytics_templates(name, templates_dir, check=False, drifted=None):
 def readme_block(name):
     rows = []
     for t in tools():
-        label = f"**{t['name']}**" if t["name"] == name else f"[{t['name']}]({t['repo']})"
-        rows.append(f"| {label} | {t['job']} | [docs]({t['docs']}) |")
+        docs = _https(t["docs"], "docs")
+        if t["name"] == name:
+            label = f"**{_md_cell(t['name'])}**"
+        else:
+            label = f"[{_md_cell(t['name'])}]({_https(t['repo'], 'repo')})"
+        rows.append(f"| {label} | {_md_cell(t['job'])} | [docs]({docs}) |")
     return "\n".join([
         BEGIN,
         "## Part of stackhands",
@@ -251,9 +306,9 @@ def nav_block(name, indent):
         f'{pad}    "title": "stackhands",',
         f'{pad}    "children": [',
         f"{pad}        {{",
-        f'{pad}            "title": "Stack guide (supersurf)",',
-        f'{pad}            "url": "{PORTAL_URL}",',
-        f'{pad}            "summary": "{PORTAL_SUMMARY}",',
+        f'{pad}            "title": {_json_string("Stack guide (supersurf)")},',
+        f'{pad}            "url": {_json_string(PORTAL_URL)},',
+        f'{pad}            "summary": {_json_string(PORTAL_SUMMARY)},',
         f"{pad}        }},",
     ]
     for t in tools():
@@ -261,9 +316,9 @@ def nav_block(name, indent):
             continue
         lines += [
             f"{pad}        {{",
-            f'{pad}            "title": "{t["name"]}",',
-            f'{pad}            "url": "{t["docs"]}",',
-            f'{pad}            "summary": "{t["job"]}",',
+            f'{pad}            "title": {_json_string(t["name"])},',
+            f'{pad}            "url": {_json_string(t["docs"])},',
+            f'{pad}            "summary": {_json_string(t["job"])},',
             f"{pad}        }},",
         ]
     lines += [f"{pad}    ],", f"{pad}}},", f"{pad}{PY_END}"]

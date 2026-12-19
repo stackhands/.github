@@ -129,6 +129,13 @@ jobs:
               assert sbom_doc["metadata"]["component"]["name"] == "eb-keep-logs"
               assert sbom_doc["metadata"]["component"]["version"] == "0.4.0"
               assert len(sbom_doc["components"]) == 2
+              dep = next(c for c in sbom_doc["components"] if c["name"] == "zig-common")
+              pinned = "0123456789abcdef0123456789abcdef01234567"
+              assert dep["version"] == pinned
+              assert dep["purl"].endswith("@" + pinned)
+              assert dep["bom-ref"].endswith("@" + pinned)
+              assert {"alg": "SHA-1", "content": pinned} in dep["hashes"]
+              assert any(p.get("name") == "git:tag" and p.get("value") == "v0.16.0" for p in dep["properties"])
 
           yaml_files = sorted(
               glob.glob(".github/workflows/*.yml")
