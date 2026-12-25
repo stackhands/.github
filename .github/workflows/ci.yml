@@ -141,6 +141,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/beside
+        with:
+          repositories: |
+            stackhands/zig-common main
+      - run: test -f ../zig-common/build.zig
       # itoa 1.0.0 is on crates.io, and the other two crates are not.
       - name: Write a workspace in which one crate needs another
         run: |

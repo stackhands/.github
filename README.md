@@ -18,7 +18,7 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `wheels.yml` | Builds the source distribution and the wheels of a Python package, and tests each of them by the settings in `pyproject.toml` |
 | `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
 
-Two steps of a release are actions, and run in a workflow of the project.
+Some steps are actions, and run in a workflow of the project.
 A registry knows that workflow by its repository and file name.
 The signed statements about a file name it too, and `gh attestation verify FILE --repo OWNER/NAME` looks for that name.
 
@@ -26,6 +26,7 @@ The signed statements about a file name it too, and `gh attestation verify FILE 
 |---|---|
 | `.github/actions/release` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 | `.github/actions/publish-crates` | Uploads the crates of a release to crates.io, and skips the versions that it has already |
+| `.github/actions/beside` | Clones the repositories that a project expects beside its own folder |
 
 `CONTRIBUTING.md` describes a contribution, and `RELEASING.md` the steps of a release.
 Every project links both. `tools/README.md` describes the scripts. `python3 -m unittest discover -s scripts` tests
