@@ -1,0 +1,212 @@
+name: wheels
+
+# The source distribution and the wheels of a Python package, built and tested. The table
+# [tool.cibuildwheel] of pyproject.toml says what to build and how to test it, so that
+# cibuildwheel does the same on any other machine. The caller uploads, because PyPI trusts
+# no workflow of another repository. This is the whole workflow of a caller:
+#
+#   name: wheels
+#   on:
+#     push:
+#       branches: [main]
+#       tags: ["v*"]
+#     pull_request:
+#     workflow_dispatch:
+#   permissions:
+#     contents: read
+#   jobs:
+#     wheels:
+#       uses: stackhands/.github/.github/workflows/wheels.yml@<commit> # <version>
+#     publish:
+#       needs: wheels
+#       if: github.ref_type == 'tag'
+#       runs-on: ubuntu-latest
+#       timeout-minutes: 15
+#       environment: pypi
+#       permissions:
+#         id-token: write
+#       steps:
+#         - uses: actions/download-artifact@<commit> # <version>
+#           with:
+#             pattern: dist-*
+#             path: dist
+#             merge-multiple: true
+#         - uses: pypa/gh-action-pypi-publish@<commit> # <version>
+#
+# On a tag it first checks the tag, as release-tag.yml does.
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Folder of pyproject.toml
+        required: false
+        type: string
+        default: "."
+      pyproject:
+        description: File that takes the place of pyproject.toml, for a second package from the same sources
+        required: false
+        type: string
+        default: ""
+      systems:
+        description: Words from linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64
+        required: false
+        type: string
+        default: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
+      from-sdist:
+        description: Build the wheels from the source distribution, which then has the tests too
+        required: false
+        type: boolean
+        default: false
+      single-export:
+        description: Refuse an extension module that exports more than its own init function
+        required: false
+        type: boolean
+        default: false
+      apt:
+        description: Ubuntu packages that the source distribution needs to build
+        required: false
+        type: string
+        default: ""
+      sdist-settings:
+        description: Config settings for the installation of the source distribution, one KEY=VALUE on a line
+        required: false
+        type: string
+        default: ""
+      beside:
+        description: Repositories that the crates expect beside this one, one OWNER/NAME and branch on a line
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # With other repositories beside it, the project has its own folder in the workspace.
+  # The Linux containers of cibuildwheel see the whole workspace.
+  ROOT: ${{ inputs.beside != '' && github.event.repository.name || '.' }}
+  BESIDE: ${{ inputs.beside }}
+  PACKAGE: ${{ inputs.package }}
+  PYPROJECT: ${{ inputs.pyproject }}
+
+jobs:
+  tag:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/release-tag.yml
+
+  sdist:
+    name: source distribution
+    needs: tag
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      systems: ${{ steps.systems.outputs.matrix }}
+    steps:
+      - name: Choose a runner for each system
+        id: systems
+        env:
+          SYSTEMS: ${{ inputs.systems }}
+        run: |
+          declare -A runner=(
+            [linux-x86_64]="ubuntu-latest x86_64" [linux-aarch64]="ubuntu-24.04-arm aarch64"
+            [macos-arm64]="macos-15 arm64" [macos-x86_64]="macos-15-intel x86_64"
+            [windows-x86_64]="windows-2022 AMD64"
+          )
+          for system in $SYSTEMS; do
+            read -r os arch <<< "${runner[$system]:?is not a system of this workflow}"
+            jq -nc '$ARGS.named' --arg system "$system" --arg os "$os" --arg arch "$arch"
+          done | jq -sc . | sed 's/^/matrix=/' >> "$GITHUB_OUTPUT"
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ env.ROOT }}
+          persist-credentials: false
+      - &scripts
+        uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
+        with:
+          repository: ${{ job.workflow_repository }}
+          commit: ${{ job.workflow_sha }}
+      - &beside
+        name: Fetch the repositories that the crates expect beside this one
+        if: inputs.beside != ''
+        run: bash "$RUNNER_TEMP/shared/tools/policy/beside.sh" .
+      - &pyproject
+        name: Put the other file in the place of pyproject.toml
+        if: inputs.pyproject != ''
+        run: cp "$ROOT/$PACKAGE/$PYPROJECT" "$ROOT/$PACKAGE/pyproject.toml"
+      - name: Install what the build needs
+        if: inputs.apt != ''
+        env:
+          APT: ${{ inputs.apt }}
+        run: |
+          read -ra packages <<< "$APT"
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends "${packages[@]}"
+      - name: Build the source distribution
+        run: |
+          pipx run build==1.6.1 --sdist --outdir dist "$ROOT/$PACKAGE"
+          pipx run twine==7.0.0 check --strict dist/*
+      - name: Install and test the source distribution
+        env:
+          SETTINGS: ${{ inputs.sdist-settings }}
+        run: |
+          mapfile -t settings < <(sed '/^ *$/d; s/^ *//' <<< "$SETTINGS")
+          python3 "$RUNNER_TEMP/shared/tools/wheels/sdist.py" \
+            dist/*.tar.gz "$ROOT/$PACKAGE" "${settings[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-sdist${{ inputs.pyproject && '-' }}${{ inputs.pyproject }}
+          path: dist/*
+          if-no-files-found: error
+
+  wheels:
+    name: wheels (${{ matrix.system }})
+    needs: sdist
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.sdist.outputs.systems) }}
+    steps:
+      - *checkout
+      - *scripts
+      - *beside
+      - *pyproject
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.from-sdist
+        with:
+          name: dist-sdist${{ inputs.pyproject && '-' }}${{ inputs.pyproject }}
+          path: ${{ runner.temp }}/sdist
+      - name: Choose the sources
+        id: sources
+        env:
+          FROM_SDIST: ${{ inputs.from-sdist }}
+        run: |
+          if [ "$FROM_SDIST" = true ]; then
+            echo "path=$(ls "$RUNNER_TEMP"/sdist/*.tar.gz)" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=$ROOT/$PACKAGE" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+        env:
+          CIBW_ARCHS: ${{ matrix.arch }}
+        with:
+          package: ${{ steps.sources.outputs.path }}
+          output-dir: dist
+      - name: PyPI can read each wheel
+        run: pipx run twine==7.0.0 check --strict dist/*
+      - name: Each extension module exports its init function alone
+        if: inputs.single-export
+        run: pipx run "$RUNNER_TEMP/shared/tools/wheels/exports.py" dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.system }}${{ inputs.pyproject && '-' }}${{ inputs.pyproject }}
+          path: dist/*
+          if-no-files-found: error
