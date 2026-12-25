@@ -9,6 +9,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `policy/lockfiles.sh` | Compares each `Cargo.lock` with the advisories, bans and sources of the nearest `deny.toml` beside or above it |
 | `policy/beside.sh FOLDER` | Clones the repositories that `BESIDE` lists into `FOLDER` |
 | `policy/commits.sh` | Checks that the new commits follow Conventional Commits, by `cog.toml` |
+| `policy/shared_scripts.sh` | Checks that any tracked file marked `# Source of truth: stackhands/.github/tools/<path>` matches that script byte-for-byte |
 | `docs/links.sh inside SITE` | Checks that each link within a built manual leads to a page and to a place in it, and those of the README and the guides in `skills/` too |
 | `docs/links.sh outside SITE` | Checks that each other site that these pages name answers |
 | `docs/live.sh ADDRESS COMMIT` | Waits until `ADDRESS` serves the manual of `COMMIT`, which the build writes into `source-revision.txt` of the site |
@@ -19,6 +20,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `wheels/exports.py WHEEL...` | Checks that each extension module exports its init function and nothing else |
 | `native/library.sh OUT` | Builds the C library of the crate `LIBRARY` with cargo-c, and packs it in the folder `OUT` |
 | `native/programs.sh OUT` | Builds the programs of the crates `PROGRAMS`, and packs them in the folder `OUT` |
+| `native/meson_cargo_build.py` | Canonical Meson `custom_target` helper for building Rust C ABI crates with `cargo rustc`, handling toolchain-keyed targets, lock/offline detection, cross linkers, C++ runtime flags, separate cdylib/staticlib builds, reproducible archives and symbol localization |
 | `install/capnp.sh` | Installs the Cap'n Proto compiler from the packages of the system |
 | `runners.sh SYSTEMS` | Names the runner for each system, such as `linux-aarch64` |
 | `release/prepare.py VERSION` | Gives every file of a project the version of its next release, and writes the changelog from its fragments |

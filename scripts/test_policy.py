@@ -173,5 +173,44 @@ class Commits(Repository):
         self.assertEqual(code, 0, output)
 
 
+class SharedScripts(Repository):
+    def test_a_repository_without_marked_scripts_passes(self):
+        self.write({"scripts/other.py": "#!/usr/bin/env python3\nprint('ok')\n"})
+        code, output = self.check("shared_scripts.sh")
+        self.assertEqual((code, output), (0, ""))
+
+    def test_a_matching_copy_passes_and_drift_is_refused(self):
+        canonical = (CHECKS.parent / "native" / "meson_cargo_build.py").read_text(encoding="utf-8")
+        self.write({"scripts/meson_cargo_build.py": canonical})
+        code, output = self.check("shared_scripts.sh")
+        self.assertEqual(code, 0, output)
+
+        self.write({"scripts/meson_cargo_build.py": canonical + "\n# local drift\n"})
+        code, output = self.check("shared_scripts.sh")
+        self.assertNotEqual(code, 0)
+        self.assertIn("differs from stackhands/.github/tools/native/meson_cargo_build.py", output)
+
+    def test_unknown_and_traversal_references_are_refused(self):
+        self.write(
+            {
+                "scripts/missing.py": "#!/usr/bin/env python3\n"
+                "# Source of truth: stackhands/.github/tools/native/no_such_script.py\n"
+            }
+        )
+        code, output = self.check("shared_scripts.sh")
+        self.assertNotEqual(code, 0)
+        self.assertIn("Unknown shared script", output)
+
+        self.write(
+            {
+                "scripts/missing.py": "#!/usr/bin/env python3\n"
+                "# Source of truth: stackhands/.github/tools/../README.md\n"
+            }
+        )
+        code, output = self.check("shared_scripts.sh")
+        self.assertNotEqual(code, 0)
+        self.assertIn("Invalid shared script reference", output)
+
+
 if __name__ == "__main__":
     unittest.main()
