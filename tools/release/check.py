@@ -12,12 +12,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from prepare import VERSION, stated
+from prepare import VERSION, as_stated, stated
 
 
 def notes(changelog: str, version: str) -> str:
     """The section of a version, without its heading."""
-    heading = rf"^(#{{1,3}}) (?:.*[^\w.])?v?{re.escape(version)}(?![\w.]*\w).*$"
+    heading = rf"^(#{{1,3}}) (?:.*[^\w.])?v?{re.escape(version)}(?![-+\w.]*\w).*$"
     start = re.search(heading, changelog, re.MULTILINE)
     if start is None:
         return ""
@@ -35,7 +35,7 @@ def main() -> int:
     wrong = [
         f"{name} states the version {other}, and the tag is {tag}."
         for name, other in stated(Path())
-        if other != version
+        if other != as_stated(name, version)
     ]
     branches = ["git", "branch", "--remotes", "--contains", tag, "--list"]
     branches += ["origin/main", "origin/master"]

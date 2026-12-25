@@ -13,6 +13,7 @@ tag if none does. Every manifest at the root states that version. A manifest in 
 belongs to the project if it states the same version, and has a version of its own otherwise.
 The entries of the project in Cargo.lock and uv.lock move along, and so do the dates in
 CITATION.cff, codemeta.json, .zenodo.json and DESCRIPTION. No dependency moves.
+CMakeLists.txt and fpm.toml state 1.2.3 for the prerelease 1.2.3-rc.1.
 
 Every other file that names the version is listed in meerkat.toml:
 
@@ -70,6 +71,8 @@ LINES = {
 }
 OBJECTS = {"package.json", "codemeta.json", ".zenodo.json", "plugin.json", "server.json"}
 KNOWN = [*TABLES, "package.json", *LINES, "codemeta.json", ".zenodo.json", "plugin.json", "server.json"]
+# CMake and fpm refuse a version with a suffix.
+NUMBERS_ONLY = {"CMakeLists.txt", "fpm.toml"}
 DATES = {
     "CITATION.cff": r"""^date-released:\s*["']?(\d{4}-\d\d-\d\d)""",
     "DESCRIPTION": r"^Date:\s*(\d{4}-\d\d-\d\d)",
@@ -127,6 +130,11 @@ def statements(name: str, text: str) -> list[Span]:
     return []
 
 
+def as_stated(name: str, version: str) -> str:
+    """A version in the form that a manifest can state."""
+    return re.match(r"[\d.]*\d", version)[0] if Path(name).name in NUMBERS_ONLY else version
+
+
 def read(path: Path) -> str:
     """The text of a file with its own line ends."""
     with path.open(encoding="utf-8", newline="") as file:
@@ -151,7 +159,7 @@ def stated(root: Path) -> Iterator[tuple[str, str]]:
 
 def current(root: Path) -> str | None:
     """The version of the project before the release."""
-    for _, version in stated(root):
+    for _, version in sorted(stated(root), key=lambda statement: statement[0] in NUMBERS_ONLY):
         return version.removeprefix("v")
     command = ["git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"]
     tag = subprocess.run(command, cwd=root, check=False, capture_output=True, text=True)
@@ -222,10 +230,10 @@ def rewritten(root: Path, old: str, new: str, date: str) -> dict[str, str]:
         if Path(name).name in LOCKED:
             spans = list(own_entries(name, text, old, crates))
         else:
-            spans = [span for span in statements(name, text) if text[slice(*span)] == old]
+            spans = [span for span in statements(name, text) if text[slice(*span)] == as_stated(name, old)]
         if Path(name).name == "Cargo.toml":
             spans += own_path_dependencies(root, name, text, old)
-        after[name] = replaced(text, spans, new)
+        after[name] = replaced(text, spans, as_stated(name, new))
         if name in DATES:
             after[name] = replaced(after[name], list(groups(DATES[name], after[name])), date)
     for name, around in listed(root):
@@ -247,7 +255,7 @@ def changelog(root: Path, *options: str) -> None:
 def faults(root: Path, version: str) -> Iterator[str]:
     """What disagrees with the version of the project."""
     for name, other in stated(root):
-        if other != version:
+        if other != as_stated(name, version):
             yield f"{name} states the version {other}, not {version}."
     for name, around in listed(root):
         try:
