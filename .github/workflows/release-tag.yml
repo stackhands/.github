@@ -2,6 +2,7 @@ name: release tag
 
 # The first job of a release, before anything is built or published. The tag names a
 # version, main has it, each manifest states that version, and CHANGELOG.md describes it.
+# The action .github/actions/release is the last one.
 on:
   workflow_call:
     inputs:
