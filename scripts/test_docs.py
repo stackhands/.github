@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The link check of tools/docs finds what is wrong in a built manual, and nothing else.
 
-It runs lychee, so this program has to be on the PATH.
+It runs lychee, so this program has to be on the PATH. No program listens at HOST.
 """
 
 import subprocess
@@ -10,7 +10,6 @@ import unittest
 from pathlib import Path
 
 LINKS = Path(__file__).resolve().parents[1] / "tools" / "docs" / "links.sh"
-# No program listens there, and lychee skips the names that are kept for examples.
 HOST = "http://localhost:1/"
 HOME = HOST + "kit/"
 PAGE = """\

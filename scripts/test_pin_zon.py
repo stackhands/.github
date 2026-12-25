@@ -38,7 +38,7 @@ class PinZon(unittest.TestCase):
             zon = repo / "build.zig.zon"
             zon.write_text(
                 "\n".join([
-                    f'// .zig_common = .{{ .url = "https://example.invalid/old", .hash = "placeholder" }}',
+                    '// .zig_common = .{ .url = "https://example.invalid/old", .hash = "placeholder" }',
                     ".{",
                     "    .name = .eb_local,",
                     '    .version = "1.0.0",',

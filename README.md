@@ -18,8 +18,8 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
 | `changelog-draft.yml` | Drafts the changelog from its fragments |
 
-Their scripts are in `tools/`. `python3 -m unittest discover -s scripts` tests them, and
-needs zizmor, cargo-deny, cocogitto and lychee.
+`tools/README.md` describes their scripts. `python3 -m unittest discover -s scripts` tests
+them, and needs zizmor, cargo-deny, cocogitto and lychee.
 
 A repository states its own exceptions in the usual files: `deny.toml`, `cog.toml`,
 `.lycheeignore`, and `.github/zizmor.yml`. A repository with its own zizmor file passes
