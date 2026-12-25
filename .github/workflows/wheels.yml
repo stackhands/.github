@@ -52,6 +52,11 @@ on:
         required: false
         type: string
         default: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
+      pure:
+        description: The package has no compiled code, so one wheel serves every system and no test runs here
+        required: false
+        type: boolean
+        default: false
       from-sdist:
         description: Build the wheels from the source distribution, which then has the tests too
         required: false
@@ -99,7 +104,7 @@ jobs:
     uses: ./.github/workflows/release-tag.yml
 
   sdist:
-    name: source distribution
+    name: ${{ inputs.pure && 'source distribution and wheel' || 'source distribution' }}
     needs: tag
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
@@ -108,6 +113,7 @@ jobs:
       systems: ${{ steps.systems.outputs.matrix }}
     steps:
       - name: Choose a runner for each system
+        if: ${{ !inputs.pure }}
         id: systems
         env:
           SYSTEMS: ${{ inputs.systems }}
@@ -126,6 +132,8 @@ jobs:
         with:
           path: ${{ env.ROOT }}
           persist-credentials: false
+          # A package without compiled code often takes its version from the tags.
+          fetch-depth: ${{ inputs.pure && '0' || '1' }}
       - &scripts
         uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
         with:
@@ -147,11 +155,14 @@ jobs:
           read -ra packages <<< "$APT"
           sudo apt-get update -qq
           sudo apt-get install -qq --no-install-recommends "${packages[@]}"
-      - name: Build the source distribution
+      - name: Build the source distribution, and the wheel of a package without compiled code
+        env:
+          ONLY: ${{ !inputs.pure && '--sdist' || '' }}
         run: |
-          pipx run build==1.6.1 --sdist --outdir dist "$ROOT/$PACKAGE"
+          pipx run build==1.6.1 ${ONLY:+"$ONLY"} --outdir dist "$ROOT/$PACKAGE"
           pipx run twine==7.0.0 check --strict dist/*
       - name: Install and test the source distribution
+        if: ${{ !inputs.pure }}
         env:
           SETTINGS: ${{ inputs.sdist-settings }}
         run: |
@@ -167,7 +178,7 @@ jobs:
   wheels:
     name: wheels (${{ matrix.system }})
     needs: sdist
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && !inputs.pure }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     strategy:
