@@ -74,15 +74,10 @@ jobs:
           path: ${{ inputs.site }}
           retention-days: 14
       - &scripts
-        name: Fetch the scripts of this workflow
-        env:
-          REPOSITORY: ${{ job.workflow_repository }}
-          COMMIT: ${{ job.workflow_sha }}
-        run: |
-          git init --quiet "$RUNNER_TEMP/shared"
-          cd "$RUNNER_TEMP/shared"
-          git fetch --quiet --depth 1 "https://github.com/$REPOSITORY" "$COMMIT"
-          git checkout --quiet FETCH_HEAD
+        uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
+        with:
+          repository: ${{ job.workflow_repository }}
+          commit: ${{ job.workflow_sha }}
       - &lychee
         uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
