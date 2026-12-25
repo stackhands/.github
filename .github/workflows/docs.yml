@@ -73,20 +73,24 @@ jobs:
           name: documentation
           path: ${{ inputs.site }}
           retention-days: 14
-      - name: Fetch the scripts of this workflow
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .shared
-          persist-credentials: false
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - &scripts
+        name: Fetch the scripts of this workflow
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
+        run: |
+          git init --quiet "$RUNNER_TEMP/shared"
+          cd "$RUNNER_TEMP/shared"
+          git fetch --quiet --depth 1 "https://github.com/$REPOSITORY" "$COMMIT"
+          git checkout --quiet FETCH_HEAD
+      - &lychee
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: lychee@0.24.2
       - name: Each link within the site leads somewhere
         env:
           SITE: ${{ inputs.site }}
-        run: .shared/tools/docs/links.sh inside "$SITE"
+        run: bash "$RUNNER_TEMP/shared/tools/docs/links.sh" inside "$SITE"
 
   # Another site can be down for an hour, so this check is not on the way to publishing.
   links:
@@ -103,20 +107,12 @@ jobs:
         with:
           name: documentation
           path: site
-      - name: Fetch the scripts of this workflow
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .shared
-          persist-credentials: false
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
-        with:
-          tool: lychee@0.24.2
+      - *scripts
+      - *lychee
       - name: Each other site answers
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: .shared/tools/docs/links.sh outside site
+        run: bash "$RUNNER_TEMP/shared/tools/docs/links.sh" outside site
 
   cloudflare:
     name: publish on Cloudflare Pages

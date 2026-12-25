@@ -45,17 +45,14 @@ jobs:
           persist-credentials: false
 
       - name: Fetch the scripts of this workflow
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .policy
-          persist-credentials: false
-
-      - name: Keep the scripts out of the repository that they check
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          COMMIT: ${{ job.workflow_sha }}
         run: |
-          mv .policy "$RUNNER_TEMP/policy"
-          echo "$RUNNER_TEMP/policy/tools/policy" >> "$GITHUB_PATH"
+          git init --quiet "$RUNNER_TEMP/shared"
+          cd "$RUNNER_TEMP/shared"
+          git fetch --quiet --depth 1 "https://github.com/$REPOSITORY" "$COMMIT"
+          git checkout --quiet FETCH_HEAD
 
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
@@ -74,7 +71,7 @@ jobs:
       # A check that fails does not hide what the others find.
       - name: Each action is pinned, and each workflow states its permissions
         if: ${{ !cancelled() }}
-        run: workflows.sh
+        run: bash "$RUNNER_TEMP/shared/tools/policy/workflows.sh"
 
       - name: No lock file names a crate with an advisory
         if: ${{ !cancelled() }}
@@ -82,7 +79,7 @@ jobs:
           DENY_CHECKS: ${{ inputs.deny-checks }}
           # The newest manifest format can be newer than the toolchain that a project builds with.
           RUSTUP_TOOLCHAIN: stable
-        run: lockfiles.sh
+        run: bash "$RUNNER_TEMP/shared/tools/policy/lockfiles.sh"
 
       # Commits on a topic branch are drafts, and are still folded.
       - name: New commits follow Conventional Commits
@@ -91,4 +88,4 @@ jobs:
           && contains(fromJSON('["main", "master", "develop"]'), github.ref_name))) }}
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: commits.sh
+        run: bash "$RUNNER_TEMP/shared/tools/policy/commits.sh"
