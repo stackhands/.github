@@ -164,6 +164,23 @@ class Prepare(unittest.TestCase):
         texts["CHANGELOG.md"] = texts["CHANGELOG.md"].strip() + "\n"
         self.assertEqual(texts, {**PROJECT, **RELEASED})
 
+    def test_cmake_and_fpm_leave_out_the_suffix(self):
+        def files(version, numbers):
+            return {
+                "CMakeLists.txt": f"project(demo\n  VERSION {numbers} LANGUAGES C)\n",
+                "fpm.toml": f'name = "demo"\nversion = "{numbers}"\n',
+                "meson.build": f"project('demo', 'c', version: '{version}')\n",
+            }
+
+        rest = {"Cargo.toml": "", "meerkat.toml": "", "codemeta.json": "{}", "CITATION.cff": ""}
+        for new, numbers in {"1.10.0-rc.1": "1.10.0", "1.9.0": "1.9.0"}.items():
+            with self.subTest(new):
+                old = files("1.9.0-rc.2", "1.9.0")
+                code, output = self.prepare(new, "--date", "2026-12-25", **rest, **old)
+                self.assertEqual(code, 0, output)
+                texts = self.texts()
+                self.assertEqual({name: texts[name] for name in old}, files(new, numbers))
+
     def test_a_refused_release_changes_nothing(self):
         cases = {
             "nightly is no version.": (["nightly"], {}),

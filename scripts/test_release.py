@@ -31,6 +31,7 @@ SOUND = {
     "CITATION.cff": 'cff-version: 1.2.0\nversion: "1.10.0"\n',
     "meson.build": "project('demo', 'c',\n  version : '1.10.0')\n",
 }
+CANDIDATE = {name: text.replace("1.10.0", "1.10.0-rc.1") for name, text in SOUND.items()}
 
 
 class Release(unittest.TestCase):
@@ -82,6 +83,13 @@ class Release(unittest.TestCase):
                 "CHANGELOG.md says nothing about 1.1.1.",
             ],
         )
+
+    def test_a_prerelease_is_not_the_release(self):
+        cmake = {"CMakeLists.txt": "project(demo VERSION 1.10.0)\n"}
+        self.assertEqual(self.check("v1.10.0-rc.1", **CANDIDATE, **cmake), (0, ""))
+        notes = {"CHANGELOG.md": CANDIDATE["CHANGELOG.md"]}
+        fault = "::error::CHANGELOG.md says nothing about 1.10.0.\n"
+        self.assertEqual(self.check("v1.10.0", **SOUND | notes), (1, fault))
 
     def test_another_name_is_no_version(self):
         self.assertEqual(self.check("nightly"), (1, "::error::The tag nightly is no version.\n"))
