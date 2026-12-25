@@ -18,6 +18,9 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
 | `release.yml` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 
+The action `.github/actions/publish-crates` uploads the crates of a release.
+A registry knows a workflow by its repository and file name, so the job that uploads stays with the caller.
+
 `tools/README.md` describes their scripts. `python3 -m unittest discover -s scripts` tests
 them, and needs zizmor, cargo-deny, cocogitto and lychee.
 
