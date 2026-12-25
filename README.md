@@ -30,6 +30,7 @@ The signed statements about a file name it too, and `gh attestation verify FILE 
 | `.github/actions/release` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 | `.github/actions/publish-crates` | Uploads the crates of a release to crates.io, and skips the versions that it has already |
 | `.github/actions/publish-npm` | Uploads the npm packages of a release, and skips the versions that the registry has already |
+| `.github/actions/verify-pypi` | Fails unless PyPI has every wheel and source distribution of a folder with the same SHA-256 digest |
 | `.github/actions/beside` | Clones the repositories that a project expects beside its own folder |
 | `.github/actions/tools` | Puts the scripts in `tools/` into `$SHARED_TOOLS`, for a script that needs the packages of the project |
 
