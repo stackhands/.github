@@ -63,7 +63,7 @@ runs:
       env:
         TAG: ${{ inputs.tag }}
       run: bash "$GITHUB_ACTION_PATH/../../../tools/release/gather.sh" "$TAG" "$RUNNER_TEMP/parts" "$RUNNER_TEMP/files"
-    - uses: TurtleTech-ehf/meerkat/setup@9a3750a3f77dd410d2e9054349bcb99dc8b7dd36 # v0.9.0
+    - uses: TurtleTech-ehf/meerkat/setup@69aefca69b3510d2b38b6f51d2c29781caf4b580 # v0.10.0
     - name: Write the bill of materials
       id: sbom
       shell: bash
