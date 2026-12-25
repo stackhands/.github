@@ -181,5 +181,12 @@ jobs:
       systems: linux-x86_64 macos-arm64 windows-x86_64
       single-export: true
 
+  pure:
+    uses: ./.github/workflows/wheels.yml
+    with:
+      package: scripts/demo-wheel
+      pyproject: pure.toml
+      pure: true
+
   policy:
     uses: ./.github/workflows/policy.yml

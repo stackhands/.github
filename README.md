@@ -15,7 +15,7 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `docs-pages.yml` | The same on GitHub Pages |
 | `docs-branch.yml` | The same on the branch `gh-pages` |
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
-| `wheels.yml` | Builds the source distribution and the wheels of a Python package, and tests each of them by the settings in `pyproject.toml` |
+| `wheels.yml` | Builds the source distribution and the wheels of a Python package, and tests each of them by the settings in `pyproject.toml`. A package without compiled code gets one wheel with `pure: true` |
 | `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
 
 Some steps are actions, and run in a workflow of the project.
