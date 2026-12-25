@@ -36,6 +36,8 @@ A project without fragments takes its changelog from the commit messages, so wri
 | Each action has the commit that it is pinned to, and each workflow states its permissions | `zizmor .` |
 | No lock file names a crate with an advisory, without a reason in `deny.toml` | `cargo deny check` |
 | Every file states the same version, and the changelog can be built | |
+| A pull request has a changelog entry, where the project asks for one | `towncrier check` |
+| The hooks of the project pass, where it has some | `prek run --all-files` |
 | Each new commit is a Conventional Commit | `cog check --from-latest-tag` |
 | The lock files and manifests make a bill of materials | `meerkat export-sbom` |
 

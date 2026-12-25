@@ -34,6 +34,21 @@ on:
         required: false
         type: string
         default: ""
+      hooks:
+        description: Run the hooks of prek.toml or .pre-commit-config.yaml on every file
+        required: false
+        type: boolean
+        default: false
+      hook-setup:
+        description: Commands that the hooks need first, such as npm ci
+        required: false
+        type: string
+        default: ""
+      fragments:
+        description: A pull request has to add a changelog entry for towncrier
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,7 +79,7 @@ jobs:
 
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
-          tool: cargo-deny@0.22.3,zizmor@1.33.1
+          tool: cargo-deny@0.22.3,zizmor@1.33.1${{ inputs.hooks && ',prek@0.6.1' || '' }}
 
       - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
         with:
@@ -92,6 +107,20 @@ jobs:
       - name: Every file states the same version, and the changelog can be built
         if: ${{ !cancelled() }}
         run: pipx run "$RUNNER_TEMP/shared/tools/release/prepare.py" --check
+
+      - name: The pull request has a changelog entry
+        if: ${{ !cancelled() && inputs.fragments && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: pipx run towncrier==26.9.0 check --compare-with "$BASE"
+
+      - name: The hooks of the repository pass
+        if: ${{ !cancelled() && inputs.hooks }}
+        env:
+          SETUP: ${{ inputs.hook-setup }}
+        run: |
+          eval "$SETUP"
+          prek run --all-files --show-diff-on-failure
 
       # Commits on a topic branch are drafts, and are still folded.
       - name: New commits follow Conventional Commits
