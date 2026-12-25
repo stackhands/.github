@@ -133,5 +133,41 @@ jobs:
       - run: shellcheck tools/*/*.sh
       - run: python3 -m unittest discover -s scripts -v
 
+  crates:
+    name: the packages of a release are found and built
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # itoa 1.0.0 is on crates.io, and the other two crates are not.
+      - name: Write a workspace in which one crate needs another
+        run: |
+          mkdir demo && cd demo
+          for crate in itoa shared-policy-demo shared-policy-demo-cli; do
+            cargo init --quiet --lib --vcs none --name "$crate" "$crate"
+            sed -i 's/^version = .*/&\nlicense = "MIT"\ndescription = "demo"/' "$crate/Cargo.toml"
+          done
+          sed -i 's/^version = .*/version = "1.0.0"/' itoa/Cargo.toml
+          echo 'shared-policy-demo = { path = "../shared-policy-demo", version = "0.1.0" }' \
+            >> shared-policy-demo-cli/Cargo.toml
+          printf '[workspace]\nresolver = "3"\nmembers = ["itoa", "shared-policy-demo*"]\n' > Cargo.toml
+          cargo generate-lockfile
+          git init --quiet
+          git add --all
+          git -c user.name=demo -c user.email=demo@example.org commit --quiet --message "feat: demo"
+      - id: publish
+        uses: ./.github/actions/publish-crates
+        with:
+          path: demo
+          crates: shared-policy-demo-cli shared-policy-demo itoa
+          dry-run: "true"
+      - name: Only the two new crates were built
+        working-directory: demo/target/package
+        run: |
+          ls -d itoa-* shared-policy-demo-*/ > built || true
+          printf '%s\n' shared-policy-demo-0.1.0/ shared-policy-demo-cli-0.1.0/ | diff - built
+
   policy:
     uses: ./.github/workflows/policy.yml
