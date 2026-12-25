@@ -9,8 +9,11 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `policy/lockfiles.sh` | Compares each `Cargo.lock` with the advisories, bans and sources of the nearest `deny.toml` beside or above it |
 | `policy/beside.sh FOLDER` | Clones the repositories that `BESIDE` lists into `FOLDER` |
 | `policy/commits.sh` | Checks that the new commits follow Conventional Commits, by `cog.toml` |
-| `docs/links.sh inside SITE` | Checks that each link within a built manual leads to a page and to a place in it |
-| `docs/links.sh outside SITE` | Checks that each other site that the manual names answers |
+| `docs/links.sh inside SITE` | Checks that each link within a built manual leads to a page and to a place in it, and those of the README and the guides in `skills/` too |
+| `docs/links.sh outside SITE` | Checks that each other site that these pages name answers |
+| `docs/examples.py [--here] PAGE...` | Runs the examples of Org pages and compares what they print with the pages |
+| `docs/markdown.sh OUT` | Writes the pages of the repository to the folder `OUT` as Markdown |
+| `skills/run.py [--no-run] [--only NAME]` | Checks each guide in `skills/`, and runs its examples and scripts |
 | `wheels/sdist.py SDIST PACKAGE` | Installs a source distribution and tests it as cibuildwheel tests a wheel |
 | `wheels/exports.py WHEEL...` | Checks that each extension module exports its init function and nothing else |
 | `c/library.sh OUT` | Builds the C library of the crate `CRATE` with cargo-c, and packs it in the folder `OUT` |
@@ -19,6 +22,14 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `release/prepare.py --check` | Checks that every file states the same version, and that the changelog can be built |
 | `release/check.py TAG [NOTES]` | Checks a tag before its release, and writes its section of `CHANGELOG.md` to the file `NOTES` |
 | `release/gather.sh TAG PARTS FILES` | Puts the files of all artifacts below `PARTS` into the folder `FILES`, and packs each folder among them. Without any file it packs the sources |
+
+Some scripts need the packages of the project.
+The action `tools` puts this folder into `$SHARED_TOOLS`, and the project calls them from there:
+
+```yaml
+- uses: stackhands/.github/.github/actions/tools@<commit> # main
+- run: uv run python "$SHARED_TOOLS/skills/run.py"
+```
 
 `lockfiles.sh` runs the checks in `DENY_CHECKS`, which are `advisories bans sources` by default.
 Lock files below a folder with the name `fixtures` or `testdata` name old versions on purpose, and the script leaves them out.

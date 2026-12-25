@@ -16,6 +16,9 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `docs-branch.yml` | The same on the branch `gh-pages` |
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
 | `wheels.yml` | Builds the source distribution and the wheels of a Python package, and tests each of them by the settings in `pyproject.toml`. A package without compiled code gets one wheel with `pure: true` |
+| `c-library.yml` | Builds the C library of a crate with cargo-c for each system, tries it, and packs it for the release |
+| `context7-refresh.yml` | Asks Context7 to read the documentation again |
+| `context7-docs.yml` | Publishes the documentation as Markdown on the branch `context7-docs` |
 | `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
 
 Some steps are actions, and run in a workflow of the project.
@@ -27,10 +30,11 @@ The signed statements about a file name it too, and `gh attestation verify FILE 
 | `.github/actions/release` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 | `.github/actions/publish-crates` | Uploads the crates of a release to crates.io, and skips the versions that it has already |
 | `.github/actions/beside` | Clones the repositories that a project expects beside its own folder |
+| `.github/actions/tools` | Puts the scripts in `tools/` into `$SHARED_TOOLS`, for a script that needs the packages of the project |
 
 `CONTRIBUTING.md` describes a contribution, and `RELEASING.md` the steps of a release.
 Every project links both. `tools/README.md` describes the scripts. `python3 -m unittest discover -s scripts` tests
-them, and needs zizmor, cargo-deny, cocogitto and lychee.
+them, and needs zizmor, cargo-deny, cocogitto, lychee and pandoc.
 
 A repository states its own exceptions in the usual files: `deny.toml`, `cog.toml`,
 `.lycheeignore`, and `.github/zizmor.yml`. A repository with its own zizmor file passes
