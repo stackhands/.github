@@ -96,6 +96,17 @@ jobs:
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: >-
+        stackhands-native-systems-${{ github.workflow }}-${{ inputs.library }}-${{ inputs.programs }}-${{ inputs.path }}-${{ github.event.pull_request.number
+        || (github.event_name == 'push'
+        && startsWith(github.ref, 'refs/heads/')
+        && !startsWith(github.ref, 'refs/heads/release/')
+        && github.ref != 'refs/heads/develop'
+        && github.ref != 'refs/heads/main'
+        && github.ref)
+        || github.run_id }}
+      cancel-in-progress: true
     outputs:
       systems: ${{ steps.systems.outputs.matrix }}
     steps:
@@ -116,6 +127,17 @@ jobs:
     if: ${{ !cancelled() && !failure() }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    concurrency:
+      group: >-
+        stackhands-native-${{ matrix.system }}-${{ github.workflow }}-${{ inputs.library }}-${{ inputs.programs }}-${{ inputs.path }}-${{ github.event.pull_request.number
+        || (github.event_name == 'push'
+        && startsWith(github.ref, 'refs/heads/')
+        && !startsWith(github.ref, 'refs/heads/release/')
+        && github.ref != 'refs/heads/develop'
+        && github.ref != 'refs/heads/main'
+        && github.ref)
+        || github.run_id }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:

@@ -58,6 +58,19 @@ jobs:
     name: history, workflows, dependencies, version, commits, bill of materials
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A new push to a pull request or a topic branch stops the run of its older commit.
+    # Runs on develop, main, release/*, tags, schedules and manual dispatches never cancel each other.
+    concurrency:
+      group: >-
+        stackhands-policy-${{ github.workflow }}-${{ github.event.pull_request.number
+        || (github.event_name == 'push'
+        && startsWith(github.ref, 'refs/heads/')
+        && !startsWith(github.ref, 'refs/heads/release/')
+        && github.ref != 'refs/heads/develop'
+        && github.ref != 'refs/heads/main'
+        && github.ref)
+        || github.run_id }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +108,10 @@ jobs:
       - name: Each action is pinned, and each workflow states its permissions
         if: ${{ !cancelled() }}
         run: bash "$RUNNER_TEMP/shared/tools/policy/workflows.sh"
+
+      - name: Copied shared scripts match stackhands/.github
+        if: ${{ !cancelled() }}
+        run: bash "$RUNNER_TEMP/shared/tools/policy/shared_scripts.sh"
 
       - name: No lock file names a crate with an advisory
         if: ${{ !cancelled() }}
