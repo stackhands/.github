@@ -169,5 +169,12 @@ jobs:
           ls -d itoa-* shared-policy-demo-*/ > built || true
           printf '%s\n' shared-policy-demo-0.1.0/ shared-policy-demo-cli-0.1.0/ | diff - built
 
+  wheels:
+    uses: ./.github/workflows/wheels.yml
+    with:
+      package: scripts/demo-wheel
+      systems: linux-x86_64 macos-arm64 windows-x86_64
+      single-export: true
+
   policy:
     uses: ./.github/workflows/policy.yml
