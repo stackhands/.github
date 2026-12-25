@@ -39,6 +39,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.path }}
       env:
+        RUSTUP_TOOLCHAIN: stable
         CRATES: ${{ inputs.crates }}
       run: |
         set -euo pipefail
