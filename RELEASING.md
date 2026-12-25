@@ -6,7 +6,15 @@ The `RELEASING.md` or `CONTRIBUTING.md` of a project says what else its releases
 
 ## Steps
 
-1. Branch from `main`:
+1. Merge what the release has into `main`:
+
+   ```sh
+   git switch main
+   git merge --no-ff develop
+   ```
+
+   Some repositories take changes to `main` from pull requests only.
+   There the release gets a branch, and `branch_whitelist` in `cog.toml` lists `chore/release-*`:
 
    ```sh
    git switch -c chore/release-X.Y.Z origin/main
@@ -24,8 +32,8 @@ The `RELEASING.md` or `CONTRIBUTING.md` of a project says what else its releases
    `cog bump --auto --dry-run` only prints it, and `cog bump --version X.Y.Z` sets another one.
    The hook in `cog.toml` runs [`prepare.py`](tools/release/prepare.py).
    It gives every manifest, lock file and listed page the new version, and writes the section of `CHANGELOG.md` from the fragments.
-4. Push the branch, and merge it into `main` with a merge commit once its checks pass.
-   The tagged commit is then on `main`.
+4. Push `main`.
+   A release branch goes into `main` with a merge commit once its checks pass, so that `main` has the tagged commit.
 5. Sign the tag, and push it:
 
    ```sh
@@ -44,7 +52,7 @@ The `RELEASING.md` or `CONTRIBUTING.md` of a project says what else its releases
    ```
 
 8. If the release is a draft, publish it.
-   Nobody can change its files after that.
+   Where the repository has immutable releases, nobody can change its files after that.
 
 The workflow refuses a tag that disagrees with a manifest, that has no section in `CHANGELOG.md`, or that `main` does not have.
 It leaves no release then.
