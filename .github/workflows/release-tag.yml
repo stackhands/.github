@@ -1,0 +1,35 @@
+name: release tag
+
+# The first job of a release, before anything is built or published. The tag names a
+# version, main has it, each manifest states that version, and CHANGELOG.md describes it.
+# The action .github/actions/release is the last one.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to release
+        required: false
+        type: string
+        default: ${{ github.ref_name }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
+        with:
+          repository: ${{ job.workflow_repository }}
+          commit: ${{ job.workflow_sha }}
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python3 "$RUNNER_TEMP/shared/tools/release/check.py" "$TAG"

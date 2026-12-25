@@ -1,0 +1,22 @@
+name: Sibling repositories
+description: Clones the repositories that a project expects beside its own folder.
+
+# A crate that depends on `path = "../demo"` builds after this step:
+#
+#   steps:
+#     - uses: actions/checkout@<commit> # <version>
+#     - uses: stackhands/.github/.github/actions/beside@<commit> # main
+#       with:
+#         repositories: OWNER/demo main
+inputs:
+  repositories:
+    description: One OWNER/NAME and branch on a line
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        BESIDE: ${{ inputs.repositories }}
+      run: bash "$GITHUB_ACTION_PATH/../../../tools/policy/beside.sh" ..

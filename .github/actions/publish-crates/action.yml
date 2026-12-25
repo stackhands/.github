@@ -1,0 +1,104 @@
+name: Publish crates
+description: Uploads the crates of a release to crates.io, except for the versions that it has already, and compares the digests.
+
+# The job of the caller grants `id-token: write` and checks out the tag:
+#
+#   steps:
+#     - uses: actions/checkout@<commit> # <version>
+#     - uses: stackhands/.github/.github/actions/publish-crates@<commit> # main
+#       with:
+#         crates: demo demo-cli
+#
+# Every package is built before the job has a token, so no build script sees one. After the
+# upload crates.io has to tell the SHA-256 digest of each archive that this job packed.
+inputs:
+  crates:
+    description: Names of the crates. Cargo finds the order in which they depend on each other
+    required: true
+  path:
+    description: Folder of their Cargo.toml
+    required: false
+    default: .
+  options:
+    description: More options for cargo publish, such as the features
+    required: false
+    default: ""
+  token:
+    description: Token for a crate that crates.io does not let this workflow publish
+    required: false
+    default: ""
+  dry-run:
+    description: Build the packages, and upload nothing
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Find the crates that crates.io does not have
+      id: find
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        RUSTUP_TOOLCHAIN: stable
+        CRATES: ${{ inputs.crates }}
+      run: |
+        set -euo pipefail
+        metadata=$(cargo metadata --no-deps --format-version 1)
+        missing=()
+        for crate in $CRATES; do
+          version=$(jq --raw-output --arg crate "$crate" \
+            '.packages[] | select(.name == $crate).version' <<< "$metadata")
+          if [ -z "$version" ]; then
+            echo "::error::This workspace has no crate $crate."
+            exit 1
+          fi
+          entry="https://crates.io/api/v1/crates/$crate/$version"
+          if curl --fail --silent --output /dev/null --user-agent "$GITHUB_REPOSITORY" "$entry"; then
+            echo "crates.io has $crate $version."
+          else
+            missing+=("--package=$crate")
+          fi
+        done
+        echo "packages=${missing[*]}" >> "$GITHUB_OUTPUT"
+
+    - name: Build each package as its users will
+      if: steps.find.outputs.packages != ''
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        RUSTUP_TOOLCHAIN: stable
+        PACKAGES: ${{ steps.find.outputs.packages }}
+        OPTIONS: ${{ inputs.options }}
+      run: |
+        read -ra words <<< "$PACKAGES $OPTIONS"
+        cargo publish --locked --dry-run "${words[@]}"
+
+    - name: Ask crates.io for a token
+      id: auth
+      if: steps.find.outputs.packages != '' && inputs.dry-run != 'true'
+      continue-on-error: true
+      uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+    - name: Upload the packages
+      if: steps.find.outputs.packages != '' && inputs.dry-run != 'true'
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        RUSTUP_TOOLCHAIN: stable
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || inputs.token }}
+        PACKAGES: ${{ steps.find.outputs.packages }}
+        OPTIONS: ${{ inputs.options }}
+      run: |
+        read -ra words <<< "$PACKAGES $OPTIONS"
+        cargo publish --locked --no-verify "${words[@]}"
+
+    - name: Compare the archives with the digests of crates.io
+      if: steps.find.outputs.packages != '' && inputs.dry-run != 'true'
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        RUSTUP_TOOLCHAIN: stable
+      run: |
+        target=$(cargo metadata --no-deps --format-version 1 | jq --raw-output .target_directory)
+        python3 "$GITHUB_ACTION_PATH/../../../tools/release/published.py" crates "$target/package"

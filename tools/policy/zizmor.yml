@@ -1,0 +1,20 @@
+# What every repository passes: each action and image is pinned to one version, and each
+# workflow states its permissions. The audits below ask for more than that.
+#
+# A repository with a .github/zizmor.yml of its own is held to all audits instead, except
+# where that file says why not.
+rules:
+  adhoc-packages:
+    disable: true
+  artipacked:
+    disable: true
+  cache-poisoning:
+    disable: true
+  dangerous-triggers:
+    disable: true
+  dependabot-cooldown:
+    disable: true
+  github-env:
+    disable: true
+  template-injection:
+    disable: true

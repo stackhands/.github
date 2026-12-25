@@ -1,0 +1,54 @@
+name: docs on a branch
+
+# docs.yml, and main is published by a commit on the branch gh-pages or on another one that the
+# host of the site reads. The calling job grants contents: write.
+on:
+  workflow_call:
+    inputs:
+      site:
+        description: Folder that the task docbld writes the site to
+        required: false
+        type: string
+        default: docs/build
+      cname:
+        description: Name under which the site is known
+        required: false
+        type: string
+        default: ""
+      branch:
+        description: Branch that holds the site
+        required: false
+        type: string
+        default: gh-pages
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    uses: ./.github/workflows/docs.yml
+    with:
+      site: ${{ inputs.site }}
+
+  publish:
+    name: publish on the branch ${{ inputs.branch }}
+    needs: docs
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-documentation
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: documentation
+          path: site
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ github.token }}
+          publish_dir: site
+          publish_branch: ${{ inputs.branch }}
+          cname: ${{ inputs.cname }}

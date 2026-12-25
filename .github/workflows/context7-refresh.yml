@@ -1,0 +1,42 @@
+name: context7 refresh
+
+# Ask Context7 to read the documentation of the repository again. This is the whole workflow of
+# a caller:
+#
+#   name: context7
+#   on:
+#     push:
+#       branches: [main]
+#     workflow_dispatch:
+#   permissions: {}
+#   jobs:
+#     refresh:
+#       uses: stackhands/.github/.github/workflows/context7-refresh.yml@<commit> # <version>
+#       secrets:
+#         api-key: ${{ secrets.CONTEXT7_API_KEY }}
+on:
+  workflow_call:
+    secrets:
+      api-key:
+        required: true
+
+permissions: {}
+
+jobs:
+  refresh:
+    name: ask Context7
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        env:
+          API_KEY: ${{ secrets.api-key }}
+        run: |
+          status=$(curl -sS --max-time 60 -o answer.json -w '%{http_code}' \
+            -H "Content-Type: application/json" -H "Authorization: Bearer $API_KEY" \
+            -d "{\"libraryName\": \"/$GITHUB_REPOSITORY\"}" https://context7.com/api/v1/refresh)
+          jq -r '.message // .error' answer.json
+          # After a refresh it takes the next one only when some time has passed.
+          jq -e --argjson status "$status" \
+            '($status == 200 and .error == null) or ($status == 400 and .error == "too-early")' \
+            answer.json

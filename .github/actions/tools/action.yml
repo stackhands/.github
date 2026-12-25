@@ -1,0 +1,12 @@
+name: Shared tools
+description: Names the folder of the shared scripts, as old as this action, in $SHARED_TOOLS.
+
+# For a script that needs the packages of the project, so that the project has to call it:
+#
+#   - uses: stackhands/.github/.github/actions/tools@<commit> # main
+#   - run: uv run python "$SHARED_TOOLS/skills/run.py"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: echo "SHARED_TOOLS=$(realpath "$GITHUB_ACTION_PATH/../../../tools")" >> "$GITHUB_ENV"

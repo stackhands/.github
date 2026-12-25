@@ -1,0 +1,67 @@
+name: Publish npm packages
+description: Uploads the npm packages of a release, except for the versions that the registry has already.
+
+# The job of the caller grants `id-token: write`:
+#
+#   steps:
+#     - uses: actions/download-artifact@<commit> # <version>
+#       with:
+#         name: packages
+#         path: packages
+#     - uses: stackhands/.github/.github/actions/publish-npm@<commit> # main
+#       with:
+#         packages: packages/*.tgz
+#
+# A package without a trusted publisher in its settings needs a token.
+inputs:
+  packages:
+    description: Tarballs, or folders with a package.json. A package comes after those that it depends on
+    required: true
+  token:
+    description: Token for a package that the registry does not let this workflow publish
+    required: false
+    default: ""
+  dry-run:
+    description: Check the packages, and upload nothing
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # Trusted publishing needs npm 11.5.1, which this Node brings along.
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "24"
+        registry-url: https://registry.npmjs.org
+        package-manager-cache: false
+
+    - name: Upload the packages
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        NODE_AUTH_TOKEN: ${{ inputs.token }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        # Unquoted, as the names can be patterns.
+        for package in $PACKAGES; do
+          package=$(realpath --canonicalize-existing "$package")
+          if [ -d "$package" ]; then
+            manifest=$(< "$package/package.json")
+          else
+            manifest=$(tar --extract --gzip --to-stdout --file "$package" package/package.json)
+          fi
+          name=$(jq --exit-status --raw-output .name <<< "$manifest")
+          version=$(jq --exit-status --raw-output .version <<< "$manifest")
+          if [ "$(npm view "$name@$version" version 2> /dev/null)" = "$version" ]; then
+            echo "The registry has $name $version."
+            continue
+          fi
+          # A plain `npm install` takes the tag `latest`, so a prerelease gets another one.
+          case $version in
+            *-*) tag=next ;;
+            *) tag=latest ;;
+          esac
+          npm publish "$package" --access public --tag "$tag" --dry-run="$DRY_RUN"
+        done

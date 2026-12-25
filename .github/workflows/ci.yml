@@ -2,7 +2,6 @@ name: ci
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -60,7 +59,7 @@ jobs:
             test "$rc" -eq 2
           done
 
-      - name: Validate ecosystem.json, sync.py --check, sbom.py, and workflow YAML
+      - name: Validate ecosystem.json, sync.py --check, and workflow YAML
         run: |
           python - <<'PY'
           import glob, json, os, py_compile, subprocess, sys, tempfile, yaml
@@ -78,7 +77,7 @@ jobs:
               assert entry["name"] not in seen, f"duplicate entry: {entry['name']}"
               seen.add(entry["name"])
 
-          for py_file in sorted(glob.glob("branding/*.py") + glob.glob("tools/*.py")):
+          for py_file in sorted(glob.glob("branding/*.py")):
               py_compile.compile(py_file, doraise=True)
 
           # Exercise branding/sync.py write + --check (pass and drift detection).
@@ -103,40 +102,6 @@ jobs:
               head_html = (checkout / "docs" / "source" / "_templates" / "partials" / "extra-head.html").read_text(encoding="utf-8")
               assert 'data-token="6550f59ed4da4d9e801d82348fa33ffc"' in head_html
 
-              # Exercise tools/sbom.py on a synthetic binary and build.zig.zon.
-              fake_bin = checkout / "eb-keep-logs-0.4.0-x86_64-linux-musl"
-              fake_bin.write_bytes(b"\x7fELFstub")
-              fake_zon = checkout / "build.zig.zon"
-              fake_zon.write_text(
-                  '.{\n'
-                  '  .name = .eb_keep_logs,\n'
-                  '  .version = "0.4.0",\n'
-                  '  .dependencies = .{\n'
-                  '    .zig_common = .{\n'
-                  '      .url = "git+https://github.com/stackhands/zig-common.git?ref=v0.16.0#0123456789abcdef0123456789abcdef01234567",\n'
-                  '      .hash = "zig_common-0.16.0-abc",\n'
-                  '    },\n'
-                  '  },\n'
-                  '}\n',
-                  encoding="utf-8",
-              )
-              out = subprocess.check_output(
-                  [sys.executable, "tools/sbom.py", "--binary", str(fake_bin), "--zon", str(fake_zon), "--zig", "0.17.1", "--commit", "deadbeef"],
-                  text=True,
-              )
-              sbom_doc = json.loads(out)
-              assert sbom_doc["bomFormat"] == "CycloneDX"
-              assert sbom_doc["metadata"]["component"]["name"] == "eb-keep-logs"
-              assert sbom_doc["metadata"]["component"]["version"] == "0.4.0"
-              assert len(sbom_doc["components"]) == 2
-              dep = next(c for c in sbom_doc["components"] if c["name"] == "zig-common")
-              pinned = "0123456789abcdef0123456789abcdef01234567"
-              assert dep["version"] == pinned
-              assert dep["purl"].endswith("@" + pinned)
-              assert dep["bom-ref"].endswith("@" + pinned)
-              assert {"alg": "SHA-1", "content": pinned} in dep["hashes"]
-              assert any(p.get("name") == "git:tag" and p.get("value") == "v0.16.0" for p in dep["properties"])
-
           yaml_files = sorted(
               glob.glob(".github/workflows/*.yml")
               + glob.glob(".github/actions/*/action.yml")
@@ -147,5 +112,162 @@ jobs:
               with open(yfile, encoding="utf-8") as fh:
                   doc = yaml.safe_load(fh)
               assert isinstance(doc, dict), f"expected mapping in {yfile}"
-          print(f"Validated {len(entries)} ecosystem entries, sync.py --check, tools/sbom.py, and {len(yaml_files)} YAML files.")
+          print(f"Validated {len(entries)} ecosystem entries, sync.py --check, and {len(yaml_files)} YAML files.")
           PY
+
+  scripts:
+    name: the shared scripts tell what is sound from what is not
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tools of policy.yml and docs.yml, at the same versions.
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3,zizmor@1.33.1,lychee@0.24.2
+      - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
+        with:
+          install-only: true
+      - run: command -v pandoc || { sudo apt-get update -qq && sudo apt-get install -qq pandoc; }
+      - run: shellcheck tools/*.sh tools/*/*.sh
+      - run: python3 -m unittest discover -s scripts -v
+
+  crates:
+    name: the packages of a release are found and built
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/beside
+        with:
+          repositories: |
+            stackhands/zig-common main
+      - run: test -f ../zig-common/build.zig
+      # itoa 1.0.0 is on crates.io, and the other two crates are not.
+      - name: Write a workspace in which one crate needs another
+        run: |
+          mkdir demo && cd demo
+          for crate in itoa shared-policy-demo shared-policy-demo-cli; do
+            cargo init --quiet --lib --vcs none --name "$crate" "$crate"
+            sed -i 's/^version = .*/&\nlicense = "MIT"\ndescription = "demo"/' "$crate/Cargo.toml"
+          done
+          sed -i 's/^version = .*/version = "1.0.0"/' itoa/Cargo.toml
+          echo 'shared-policy-demo = { path = "../shared-policy-demo", version = "0.1.0" }' \
+            >> shared-policy-demo-cli/Cargo.toml
+          printf '[workspace]\nresolver = "3"\nmembers = ["itoa", "shared-policy-demo*"]\n' > Cargo.toml
+          cargo generate-lockfile
+          git init --quiet
+          git add --all
+          git -c user.name=demo -c user.email=demo@example.org commit --quiet --message "feat: demo"
+      - id: publish
+        uses: ./.github/actions/publish-crates
+        with:
+          path: demo
+          crates: shared-policy-demo-cli shared-policy-demo itoa
+          dry-run: "true"
+      - name: Only the two new crates were built
+        working-directory: demo/target/package
+        run: |
+          ls -d itoa-* shared-policy-demo-*/ > built || true
+          printf '%s\n' shared-policy-demo-0.1.0/ shared-policy-demo-cli-0.1.0/ | diff - built
+
+  npm:
+    name: the npm packages of a release are found
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # is-number 7.0.0 is on the registry, and the other package is not.
+      - name: Write a folder and a tarball
+        run: |
+          mkdir demo is-number
+          echo '{ "name": "@stackhands/shared-policy-demo", "version": "0.1.0-rc.1" }' > demo/package.json
+          echo '{ "name": "is-number", "version": "7.0.0" }' > is-number/package.json
+          npm pack ./demo
+      - uses: ./.github/actions/publish-npm
+        with:
+          packages: ./is-number *.tgz
+          dry-run: "true"
+
+  wheels:
+    uses: ./.github/workflows/wheels.yml
+    with:
+      package: scripts/demo-wheel
+      systems: linux-x86_64 macos-arm64 windows-x86_64
+      single-export: true
+
+  pure:
+    uses: ./.github/workflows/wheels.yml
+    with:
+      package: scripts/demo-wheel
+      pyproject: pure.toml
+      pure: true
+
+  c-library:
+    uses: ./.github/workflows/native.yml
+    with:
+      library: shared-c-demo
+      path: scripts/demo-native
+      systems: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
+      before: |
+        case $TARGET in
+          *-windows-*) ;;
+          *) bash "$SHARED_TOOLS/install/capnp.sh" && capnp --version ;;
+        esac
+      test: |
+        case $TARGET in
+          *-windows-*)
+            gcc -I "$PREFIX/include" try.c "$PREFIX/bin/shared_c_demo.dll" -o demo.exe
+            PATH="$(cygpath "$PREFIX")/bin:$PATH" ./demo.exe
+            ;;
+          *)
+            read -ra flags <<< "$(pkg-config --cflags --libs shared-c-demo)"
+            cc try.c "${flags[@]}" -Wl,-rpath,"$PREFIX/lib" -o demo
+            ./demo
+            ;;
+        esac
+
+  programs:
+    uses: ./.github/workflows/native.yml
+    with:
+      programs: shared-c-demo
+      name: demo
+      path: scripts/demo-native
+      before: test -n "$TARGET"
+      test: test "$(shared-c-demo)" = 42
+
+  # The archives still work after they moved to another folder.
+  native-elsewhere:
+    needs: [c-library, programs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{c-library,programs}-linux-x86_64"
+          merge-multiple: true
+      - run: sha256sum --check *.sha256
+      - run: |
+          tar -xzf demo-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
+          test "$(demo-v1.0.0-x86_64-unknown-linux-gnu/shared-c-demo)" = 42
+          test -f demo-v1.0.0-x86_64-unknown-linux-gnu/LICENSE
+      - run: |
+          tar -xzf shared-c-demo-clib-1.0.0-x86_64-unknown-linux-gnu.tar.gz
+          cd shared-c-demo-clib-1.0.0-x86_64-unknown-linux-gnu
+          test -f LICENSE && test -L lib/libshared_c_demo.so && test -f lib/libshared_c_demo.a
+          export PKG_CONFIG_PATH=$PWD/lib/pkgconfig
+          read -ra flags <<< "$(pkg-config --cflags --libs shared-c-demo)"
+          cc "$GITHUB_WORKSPACE/scripts/demo-native/try.c" "${flags[@]}" -Wl,-rpath,"$PWD/lib" -o demo
+          ./demo
+
+  policy:
+    uses: ./.github/workflows/policy.yml

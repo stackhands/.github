@@ -1,0 +1,168 @@
+name: policy
+
+# The checks that every repository passes, whatever it is written in. This is the whole
+# workflow of a caller:
+#
+#   name: policy
+#   on:
+#     push:
+#     pull_request:
+#     schedule:
+#       - cron: "23 5 * * 1"
+#   permissions:
+#     contents: read
+#   jobs:
+#     policy:
+#       uses: stackhands/.github/.github/workflows/policy.yml@<commit> # <version>
+#
+# The weekly run reports an advisory that is published while the repository rests.
+on:
+  workflow_call:
+    inputs:
+      file-size-threshold:
+        description: Size from which a file in the history is refused
+        required: false
+        type: string
+        default: 1M
+      deny-checks:
+        description: Checks of cargo-deny for each Cargo.lock
+        required: false
+        type: string
+        default: advisories bans sources
+      beside:
+        description: Repositories that the crates expect beside this one, one OWNER/NAME and branch on a line
+        required: false
+        type: string
+        default: ""
+      hooks:
+        description: Run the hooks of prek.toml or .pre-commit-config.yaml on every file
+        required: false
+        type: boolean
+        default: false
+      hook-setup:
+        description: Commands that the hooks need first, such as npm ci
+        required: false
+        type: string
+        default: ""
+      fragments:
+        description: Ask each pull request for a changelog entry, unless it has the label skip-changelog
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: history, workflows, dependencies, version, commits, bill of materials
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A new push to a pull request or a topic branch stops the run of its older commit.
+    # Runs on develop, main, release/*, tags, schedules and manual dispatches never cancel each other.
+    concurrency:
+      group: >-
+        stackhands-policy-${{ github.workflow }}-${{ github.event.pull_request.number
+        || (github.event_name == 'push'
+        && startsWith(github.ref, 'refs/heads/')
+        && !startsWith(github.ref, 'refs/heads/release/')
+        && github.ref != 'refs/heads/develop'
+        && github.ref != 'refs/heads/main'
+        && github.ref)
+        || github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history of the checked commit. A depth of 0 also fetches every other
+          # branch, and a large file on one of them would fail this one.
+          fetch-depth: 2147483647
+          persist-credentials: false
+
+      - uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
+        with:
+          repository: ${{ job.workflow_repository }}
+          commit: ${{ job.workflow_sha }}
+
+      - name: Fetch the repositories that the crates expect beside this one
+        if: inputs.beside != ''
+        env:
+          BESIDE: ${{ inputs.beside }}
+        run: bash "$RUNNER_TEMP/shared/tools/policy/beside.sh" ..
+
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3,zizmor@1.33.1${{ inputs.hooks && ',prek@0.6.1' || '' }}
+
+      - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
+        with:
+          install-only: true
+
+      - name: No large file is in the history
+        uses: HaoZeke/large-file-auditor@6fb4aaa51ea4ff5682618b30542a48c57dee8428 # v0.3.0
+        with:
+          file-size-threshold: ${{ inputs.file-size-threshold }}
+          git-filter-repo-version: "2.47.0"
+
+      # A check that fails does not hide what the others find.
+      - name: Each action is pinned, and each workflow states its permissions
+        if: ${{ !cancelled() }}
+        run: bash "$RUNNER_TEMP/shared/tools/policy/workflows.sh"
+
+      - name: Copied shared scripts match stackhands/.github
+        if: ${{ !cancelled() }}
+        run: bash "$RUNNER_TEMP/shared/tools/policy/shared_scripts.sh"
+
+      - name: No lock file names a crate with an advisory
+        if: ${{ !cancelled() }}
+        env:
+          DENY_CHECKS: ${{ inputs.deny-checks }}
+          # The newest manifest format can be newer than the toolchain that a project builds with.
+          RUSTUP_TOOLCHAIN: stable
+        run: bash "$RUNNER_TEMP/shared/tools/policy/lockfiles.sh"
+
+      - name: Every file states the same version, and the changelog can be built
+        if: ${{ !cancelled() }}
+        run: pipx run "$RUNNER_TEMP/shared/tools/release/prepare.py" --check
+
+      - name: The pull request has a changelog entry
+        if: >-
+          ${{ !cancelled() && inputs.fragments && github.event_name == 'pull_request'
+          && github.actor != 'dependabot[bot]'
+          && !contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: pipx run towncrier==26.9.0 check --compare-with "$BASE"
+
+      - name: The hooks of the repository pass
+        if: ${{ !cancelled() && inputs.hooks }}
+        env:
+          SETUP: ${{ inputs.hook-setup }}
+        run: |
+          eval "$SETUP"
+          prek run --all-files --show-diff-on-failure
+
+      # Commits on a topic branch are drafts, and are still folded.
+      - name: New commits follow Conventional Commits
+        if: >-
+          ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push'
+          && contains(fromJSON('["main", "master", "develop"]'), github.ref_name))) }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash "$RUNNER_TEMP/shared/tools/policy/commits.sh"
+
+      - uses: TurtleTech-ehf/meerkat/setup@69aefca69b3510d2b38b6f51d2c29781caf4b580 # v0.10.0
+        if: ${{ !cancelled() }}
+
+      - name: The lock files and manifests make a bill of materials
+        if: ${{ !cancelled() }}
+        run: |
+          name=${GITHUB_REPOSITORY##*/}
+          meerkat export-sbom --name "$name" --repo "$GITHUB_REPOSITORY" \
+            --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/$name.cdx.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: bill-of-materials
+          path: ${{ runner.temp }}/*.cdx.json
