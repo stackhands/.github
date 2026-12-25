@@ -16,10 +16,15 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `docs-branch.yml` | The same on the branch `gh-pages` |
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
 | `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
-| `release.yml` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 
-The action `.github/actions/publish-crates` uploads the crates of a release.
-A registry knows a workflow by its repository and file name, so the job that uploads stays with the caller.
+Two steps of a release are actions, and run in a workflow of the project.
+A registry knows that workflow by its repository and file name.
+The signed statements about a file name it too, and `gh attestation verify FILE --repo OWNER/NAME` looks for that name.
+
+| Action | What it does |
+|---|---|
+| `.github/actions/release` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
+| `.github/actions/publish-crates` | Uploads the crates of a release to crates.io, and skips the versions that it has already |
 
 `tools/README.md` describes their scripts. `python3 -m unittest discover -s scripts` tests
 them, and needs zizmor, cargo-deny, cocogitto and lychee.
