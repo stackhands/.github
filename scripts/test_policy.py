@@ -159,6 +159,15 @@ class Commits(Repository):
             code, output = self.check("commits.sh", BASE=base)
             self.assertEqual(code, 0, output)
 
+    def test_what_git_revert_writes_passes(self):
+        self.commit('Revert "fix: do it well"')
+        code, output = self.check("commits.sh", BASE=self.bad)
+        self.assertEqual(code, 0, output)
+        self.commit("Undo it")
+        code, output = self.check("commits.sh", BASE=self.bad)
+        self.assertNotEqual(code, 0)
+        self.assertIn("Undo it", output)
+
     def test_no_new_commit_passes(self):
         code, output = self.check("commits.sh", BASE=self.bad)
         self.assertEqual(code, 0, output)

@@ -18,6 +18,7 @@ It leaves out each lock file below a folder with the name `fixtures` or `testdat
 
 `commits.sh` reads the commit before the new ones from `BASE`.
 Without it, or after a forced push, only the last commit is new.
+The subject that `git revert` writes passes.
 
 `links.sh inside` leaves out `404.html`, because a server shows that page at any address, and the lines of a Rust source, such as `lib.rs.html#3-14`, because a script of rustdoc looks them up in the browser.
 `links.sh outside` leaves out the address of the manual itself, because the version there is the one before.
