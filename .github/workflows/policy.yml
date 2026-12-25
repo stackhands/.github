@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   policy:
-    name: history, workflows, dependencies, commits, bill of materials
+    name: history, workflows, dependencies, version, commits, bill of materials
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -98,6 +98,10 @@ jobs:
           # The newest manifest format can be newer than the toolchain that a project builds with.
           RUSTUP_TOOLCHAIN: stable
         run: bash "$RUNNER_TEMP/shared/tools/policy/lockfiles.sh"
+
+      - name: Every file states the same version, and the changelog can be built
+        if: ${{ !cancelled() }}
+        run: pipx run "$RUNNER_TEMP/shared/tools/release/prepare.py" --check
 
       # Commits on a topic branch are drafts, and are still folded.
       - name: New commits follow Conventional Commits
