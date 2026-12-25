@@ -175,6 +175,26 @@ jobs:
           ls -d itoa-* shared-policy-demo-*/ > built || true
           printf '%s\n' shared-policy-demo-0.1.0/ shared-policy-demo-cli-0.1.0/ | diff - built
 
+  npm:
+    name: the npm packages of a release are found
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # is-number 7.0.0 is on the registry, and the other package is not.
+      - name: Write a folder and a tarball
+        run: |
+          mkdir demo is-number
+          echo '{ "name": "@stackhands/shared-policy-demo", "version": "0.1.0-rc.1" }' > demo/package.json
+          echo '{ "name": "is-number", "version": "7.0.0" }' > is-number/package.json
+          npm pack ./demo
+      - uses: ./.github/actions/publish-npm
+        with:
+          packages: ./is-number *.tgz
+          dry-run: "true"
+
   wheels:
     uses: ./.github/workflows/wheels.yml
     with:
