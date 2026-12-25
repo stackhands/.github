@@ -26,7 +26,8 @@ The signed statements about a file name it too, and `gh attestation verify FILE 
 | `.github/actions/release` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 | `.github/actions/publish-crates` | Uploads the crates of a release to crates.io, and skips the versions that it has already |
 
-`RELEASING.md` has the steps of a release. `tools/README.md` describes the scripts. `python3 -m unittest discover -s scripts` tests
+`CONTRIBUTING.md` describes a contribution, and `RELEASING.md` the steps of a release.
+Every project links both. `tools/README.md` describes the scripts. `python3 -m unittest discover -s scripts` tests
 them, and needs zizmor, cargo-deny, cocogitto and lychee.
 
 A repository states its own exceptions in the usual files: `deny.toml`, `cog.toml`,
