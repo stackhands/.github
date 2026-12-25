@@ -1,7 +1,29 @@
 # stackhands/.github
 
-Shared files for the stackhands organization: the release installer, the
-branding sync, and the CycloneDX SBOM helper.
+Shared files for the stackhands organization and its sister projects: the workflows
+that every repository calls, the release installer, the branding sync, and the
+CycloneDX SBOM helper.
+
+## Workflows
+
+A repository calls these workflows and keeps none of their steps. Each file begins with
+the whole text of a caller. Pin the call to a commit of `main`.
+
+| Workflow | What it does |
+|---|---|
+| `policy.yml` | Refuses large files in the history, actions without a pin, workflows without stated permissions, crates with an advisory, and commits that are not Conventional Commits |
+| `docs.yml` | Builds the manual in the pixi environment `docs`, checks its links, and publishes `main` on Cloudflare Pages |
+| `docs-pages.yml` | The same on GitHub Pages |
+| `docs-branch.yml` | The same on the branch `gh-pages` |
+| `docs-preview.yml` | Names the built manual of a pull request in a comment |
+| `changelog-draft.yml` | Drafts the changelog from its fragments |
+
+Their scripts are in `tools/`. `python3 -m unittest discover -s scripts` tests them, and
+needs zizmor, cargo-deny, cocogitto and lychee.
+
+A repository states its own exceptions in the usual files: `deny.toml`, `cog.toml`,
+`.lycheeignore`, and `.github/zizmor.yml`. A repository with its own zizmor file passes
+all audits of zizmor. Without one it passes `tools/policy/zizmor.yml`.
 
 ## Installer
 
