@@ -58,6 +58,12 @@ class Inside(Manual):
                 self.assertEqual(code, 2, output)
                 self.assertIn("gone", output)
 
+    def test_a_range_of_lines_in_a_rust_source_is_left_out(self):
+        self.page("api/src/kit/lib.rs.html")
+        self.page("index.html", "api/src/kit/lib.rs.html#3-14", "api/src/kit/lib.rs.html#7")
+        code, output = self.links("inside")
+        self.assertEqual(code, 0, output)
+
     def test_the_page_for_a_wrong_address_is_left_out(self):
         self.page("404.html", "gone.html")
         code, output = self.links("inside")
