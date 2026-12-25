@@ -1,0 +1,20 @@
+# Links from a manual to other sites. links.sh reads this file.
+#
+# A project keeps its own exceptions, one pattern to a line, in .lycheeignore.
+no_progress = true
+max_concurrency = 8
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+# A site that asks for fewer requests is there.
+accept = ["200..=299", "429"]
+exclude = [
+  # They answer a program with 403.
+  '^https?://(dx\.)?doi\.org/',
+  '^https://pubs\.acs\.org/',
+  # Addresses that a page loads things from are no pages.
+  '^https?://(analytics|antics-api)\.turtletech\.us/',
+  '^https://fonts\.(googleapis|gstatic)\.com/',
+  # A page names the commit that it was built from, and that commit can be unpublished.
+  '^https://github\.com/[^/]+/[^/]+/(blob|edit|tree|compare)/',
+]

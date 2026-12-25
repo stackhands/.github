@@ -1,0 +1,38 @@
+name: docs preview
+
+# Name the built manual of a pull request in a comment. This is the whole workflow of a
+# caller. It runs with the rights of the repository, and reads no file of the pull request:
+#
+#   name: docs preview
+#   on:
+#     workflow_run:
+#       workflows: [docs]
+#       types: [completed]
+#   permissions: {}
+#   jobs:
+#     comment:
+#       permissions:
+#         actions: read
+#         issues: write
+#         pull-requests: write
+#       uses: stackhands/.github/.github/workflows/docs-preview.yml@<commit> # main
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: HaoZeke/doc-previewer@c1305a59e9ac4c92adc015f76ebfa67554f83655 # v1.0.0
+        with:
+          artifact_name: documentation
+          head_sha: ${{ github.event.workflow_run.head_sha }}
+          workflow_run_id: ${{ github.event.workflow_run.id }}
