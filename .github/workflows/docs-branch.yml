@@ -1,7 +1,7 @@
-name: docs on the branch gh-pages
+name: docs on a branch
 
-# docs.yml, and main is published by a commit on the branch gh-pages. The calling job grants
-# contents: write.
+# docs.yml, and main is published by a commit on the branch gh-pages or on another one that the
+# host of the site reads. The calling job grants contents: write.
 on:
   workflow_call:
     inputs:
@@ -15,6 +15,11 @@ on:
         required: false
         type: string
         default: ""
+      branch:
+        description: Branch that holds the site
+        required: false
+        type: string
+        default: gh-pages
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ jobs:
       site: ${{ inputs.site }}
 
   publish:
-    name: publish on the branch gh-pages
+    name: publish on the branch ${{ inputs.branch }}
     needs: docs
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -45,4 +50,5 @@ jobs:
         with:
           github_token: ${{ github.token }}
           publish_dir: site
+          publish_branch: ${{ inputs.branch }}
           cname: ${{ inputs.cname }}
