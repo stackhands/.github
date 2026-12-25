@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shared-wheels-demo"
+version = "1.0.0"
+description = "One function in C, to try wheels.yml"
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.setuptools]
+ext-modules = [{ name = "shared_wheels_demo", sources = ["demo.c"], py-limited-api = true }]
+
+[tool.distutils.bdist_wheel]
+py-limited-api = "cp312"
+
+[tool.cibuildwheel]
+build = "cp312-* cp314-*"
+skip = "*-musllinux*"
+test-command = "python -c \"import shared_wheels_demo as demo; assert demo.answer() == 42\""

@@ -1,0 +1,71 @@
+name: context7 docs
+
+# Publish the documentation as Markdown on the branch context7-docs, for a repository whose Org
+# pages Context7 would read without their languages and links. This is the whole workflow of a
+# caller:
+#
+#   name: context7
+#   on:
+#     push:
+#       branches: [develop]
+#     workflow_dispatch:
+#   permissions:
+#     contents: read
+#   jobs:
+#     docs:
+#       permissions:
+#         contents: write
+#       uses: stackhands/.github/.github/workflows/context7-docs.yml@<commit> # <version>
+#
+# The branch has one commit, and gets another when a page changes. Its context7.json has the
+# title, the description and the rules of the file in the repository.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context7-docs
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: publish context7-docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # The last step pushes with the credentials that this one leaves.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
+        with:
+          repository: ${{ job.workflow_repository }}
+          commit: ${{ job.workflow_sha }}
+      - name: Write the pages as Markdown
+        shell: bash
+        run: |
+          command -v pandoc || { sudo apt-get update -qq && sudo apt-get install -qq pandoc; }
+          bash "$RUNNER_TEMP/shared/tools/docs/markdown.sh" "$RUNNER_TEMP/pages"
+          jq '{projectTitle, description, rules: (.rules // [])}' context7.json \
+            > "$RUNNER_TEMP/pages/context7.json"
+      - name: Publish them if one changed
+        shell: bash
+        env:
+          GIT_INDEX_FILE: ${{ runner.temp }}/index
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          branch=refs/heads/context7-docs
+          git --work-tree="$RUNNER_TEMP/pages" add --all --force "$RUNNER_TEMP/pages"
+          tree=$(git write-tree)
+          if git fetch --no-tags --depth=1 origin "$branch" \
+            && [ "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$tree" ]; then
+            echo "No page changed."
+            exit 0
+          fi
+          commit=$(git commit-tree "$tree" -m "docs: export the pages of $GITHUB_SHA")
+          git push --force origin "$commit:$branch"

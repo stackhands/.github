@@ -1,0 +1,74 @@
+name: docs on GitHub Pages
+
+# docs.yml, and main is published by GitHub Pages. The calling job grants contents: read,
+# pages: write and id-token: write. With `cloudflare-project` the same site also goes to
+# Cloudflare Pages, as docs.yml describes.
+on:
+  workflow_call:
+    inputs:
+      site:
+        description: Folder that the task docbld writes the site to
+        required: false
+        type: string
+        default: docs/build
+      cloudflare-project:
+        description: Project of Cloudflare Pages that gets the same site
+        required: false
+        type: string
+        default: ""
+      cloudflare-environment:
+        description: Environment of the repository that holds the two secrets
+        required: false
+        type: string
+        default: ""
+      address:
+        description: Public address of the manual on Cloudflare Pages, which has to serve the commit after the upload
+        required: false
+        type: string
+        default: ""
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    uses: ./.github/workflows/docs.yml
+    with:
+      site: ${{ inputs.site }}
+      cloudflare-project: ${{ inputs.cloudflare-project }}
+      cloudflare-environment: ${{ inputs.cloudflare-environment }}
+      address: ${{ inputs.address }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  publish:
+    name: publish on GitHub Pages
+    needs: docs
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: publish-documentation
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: documentation
+          path: site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

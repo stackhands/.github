@@ -1,0 +1,26 @@
+name: Shared scripts
+description: Fetches this repository at the commit of a shared workflow into $RUNNER_TEMP/shared.
+
+# A shared workflow runs in the checkout of the project that calls it, and has no other way
+# to its own scripts. It passes `job.workflow_repository` and `job.workflow_sha`, so that the
+# scripts are as old as the workflow. The commit of this action itself can be an older one.
+inputs:
+  repository:
+    description: Repository of the workflow, OWNER/NAME
+    required: true
+  commit:
+    description: Commit of the workflow
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REPOSITORY: ${{ inputs.repository }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        git init --quiet "$RUNNER_TEMP/shared"
+        cd "$RUNNER_TEMP/shared"
+        git fetch --quiet --depth 1 "https://github.com/$REPOSITORY" "$COMMIT"
+        git checkout --quiet FETCH_HEAD

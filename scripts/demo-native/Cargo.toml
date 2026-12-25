@@ -1,0 +1,24 @@
+[package]
+name = "shared-c-demo"
+version = "1.0.0"
+edition = "2021"
+description = "One function for C and one program, to try native.yml"
+license = "MIT"
+publish = false
+
+[features]
+capi = []
+
+[workspace]
+
+[package.metadata.capi.header]
+name = "shared_c_demo"
+subdirectory = false
+generation = false
+
+[package.metadata.capi.install.include]
+asset = [{ from = "include/shared_c_demo.h", to = "" }]
+
+[package.metadata.capi.pkg_config]
+name = "shared-c-demo"
+filename = "shared-c-demo"
