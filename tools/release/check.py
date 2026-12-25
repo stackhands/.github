@@ -30,7 +30,14 @@ LINES = (
 
 
 def stated(root: Path):
-    """The manifests at the root that state a version, each with that version."""
+    """The manifests at the root that state a version of their own, each with that version."""
+    for name, version in version_fields(root):
+        if isinstance(version, str) and version[:1].isdigit():
+            yield name, version
+
+
+def version_fields(root: Path):
+    """What each manifest at the root has in the place of its version."""
     for name, keys in TABLES:
         if (root / name).is_file():
             table = tomllib.loads((root / name).read_text(encoding="utf-8"))
@@ -66,8 +73,7 @@ def main() -> int:
     wrong = [
         f"{name} states the version {other}, and the tag is {tag}."
         for name, other in stated(Path())
-        # A manifest can take its version from somewhere else.
-        if isinstance(other, str) and other[:1].isdigit() and other != version
+        if other != version
     ]
     branches = ["git", "branch", "--remotes", "--contains", tag, "--list"]
     branches += ["origin/main", "origin/master"]

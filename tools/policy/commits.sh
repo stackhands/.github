@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Check that the new commits of the repository in the current directory follow Conventional
-# Commits, by its cog.toml.
-#
-#   BASE  the commit before the new ones; without it, or after a forced push, only the last
-#         commit is new
 set -euo pipefail
 
 base=${BASE:-}

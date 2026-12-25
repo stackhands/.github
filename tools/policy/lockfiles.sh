@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Compare each Cargo.lock of the repository in the current directory with the published
-# advisories, and with the bans and sources of the policy that belongs to it.
-#
-# The policy of a lock file is the nearest deny.toml beside or above it. A lock file below a
-# directory named fixtures or testdata names old versions on purpose and is left out.
-#
-#   DENY_CHECKS  the checks to run, "advisories bans sources" by default
 set -euo pipefail
 
 read -ra checks <<< "${DENY_CHECKS:-advisories bans sources}"
