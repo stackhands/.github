@@ -10,12 +10,14 @@ the whole text of a caller. Pin the call to a commit of `main`.
 
 | Workflow | What it does |
 |---|---|
-| `policy.yml` | Refuses large files in the history, actions without a pin, workflows without stated permissions, crates with an advisory, and commits that are not Conventional Commits |
+| `policy.yml` | Refuses large files in the history, actions without a pin, workflows without stated permissions, crates with an advisory, commits that are not Conventional Commits, and lock files that make no bill of materials |
 | `docs.yml` | Builds the manual in the pixi environment `docs`, checks its links, and publishes `main` on Cloudflare Pages |
 | `docs-pages.yml` | The same on GitHub Pages |
 | `docs-branch.yml` | The same on the branch `gh-pages` |
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
 | `changelog-draft.yml` | Drafts the changelog from its fragments |
+| `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
+| `release.yml` | Publishes a tag on GitHub with its notes, the files that other jobs built, a CycloneDX 1.6 bill of materials, checksums, and signed statements about where they come from |
 
 `tools/README.md` describes their scripts. `python3 -m unittest discover -s scripts` tests
 them, and needs zizmor, cargo-deny, cocogitto and lychee.

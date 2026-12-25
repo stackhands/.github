@@ -29,13 +29,18 @@ on:
         required: false
         type: string
         default: advisories bans sources
+      beside:
+        description: Repositories that the crates expect beside this one, one OWNER/NAME and branch on a line
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
   policy:
-    name: history, workflows, dependencies, commits
+    name: history, workflows, dependencies, commits, bill of materials
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,6 +58,17 @@ jobs:
           cd "$RUNNER_TEMP/shared"
           git fetch --quiet --depth 1 "https://github.com/$REPOSITORY" "$COMMIT"
           git checkout --quiet FETCH_HEAD
+
+      - name: Fetch the repositories that the crates expect beside this one
+        if: inputs.beside != ''
+        env:
+          BESIDE: ${{ inputs.beside }}
+        run: |
+          while read -r repository branch; do
+            [ -n "$repository" ] || continue
+            git clone --quiet --depth 1 --branch "$branch" \
+              "https://github.com/$repository" "../${repository##*/}"
+          done <<< "$BESIDE"
 
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
@@ -89,3 +105,19 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash "$RUNNER_TEMP/shared/tools/policy/commits.sh"
+
+      - uses: TurtleTech-ehf/meerkat/setup@ec6a30f942600efb0cb1209e2a6e883cd89ac305 # v0.8.0
+        if: ${{ !cancelled() }}
+
+      - name: The lock files and manifests make a bill of materials
+        if: ${{ !cancelled() }}
+        run: |
+          name=${GITHUB_REPOSITORY##*/}
+          meerkat export-sbom --name "$name" --repo "$GITHUB_REPOSITORY" \
+            --commit "$GITHUB_SHA" --out "$RUNNER_TEMP/$name.cdx.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: bill-of-materials
+          path: ${{ runner.temp }}/*.cdx.json
