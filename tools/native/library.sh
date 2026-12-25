@@ -1,34 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p "$1"
-out=$(cd "$1" && pwd)
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# shellcheck source=tools/native/setup.sh
+. "$(dirname "$0")/setup.sh"
 
-if ! command -v rustup > /dev/null; then
-  curl -fsSL https://sh.rustup.rs | sh -s -- -y --quiet --no-modify-path --profile minimal \
-    --default-toolchain none
-  PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-fi
-export RUSTUP_TOOLCHAIN=${TOOLCHAIN:-stable}
-rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
-TARGET=$(rustc -vV | sed -n 's/^host: //p')
-PREFIX=$work/library
-if command -v cygpath > /dev/null; then
-  PREFIX=$(cygpath -m "$PREFIX")
-fi
-export TARGET PREFIX
+PREFIX=$(native "$work/library")
+export PREFIX
 
 version=0.10.28
 prebuilt() {
   curl -fsSL --retry 5 --output "$work/$1" \
     "https://github.com/lu-zero/cargo-c/releases/download/v$version/$1"
-  if command -v sha256sum > /dev/null; then
-    sha256sum -c - <<< "$2  $work/$1"
-  else
-    shasum -a 256 -c - <<< "$2  $work/$1"
-  fi
+  digest -c - <<< "$2  $work/$1"
   mkdir -p "$work/cargo-c/bin"
   case $1 in
     *.tar.gz) tar -xzf "$work/$1" -C "$work/cargo-c/bin" ;;
@@ -63,7 +46,7 @@ eval "${BEFORE:-}"
 if [ -n "${BUILD:-}" ]; then
   eval "$BUILD"
 else
-  cargo cinstall --release --locked --package "$CRATE" ${FEATURES:+--features "$FEATURES"} \
+  cargo cinstall --release --locked --package "$LIBRARY" ${FEATURES:+--features "$FEATURES"} \
     --prefix="$PREFIX" --libdir=lib
 fi
 
@@ -72,18 +55,16 @@ fi
 export PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig
 file=$(ls "$PKG_CONFIG_PATH"/*.pc)
 perl -pi -e 's|^prefix=.*|prefix=\${pcfiledir}/../..|' "$file"
-for library in "$PREFIX"/lib/*.dylib; do
-  if [ -f "$library" ] && [ ! -L "$library" ]; then
-    install_name_tool -id "@rpath/$(basename "$(otool -D "$library" | tail -1)")" "$library"
-    codesign --force --sign - "$library"
+for shared in "$PREFIX"/lib/*.dylib; do
+  if [ -f "$shared" ] && [ ! -L "$shared" ]; then
+    install_name_tool -id "@rpath/$(basename "$(otool -D "$shared" | tail -1)")" "$shared"
+    codesign --force --sign - "$shared"
   fi
 done
 rm -f "$PREFIX"/bin/*.pdb
 cp LICENSE* "$PREFIX"
 eval "${TEST:-}"
 
-folder=$(basename "$file" .pc)-clib-$(sed -n 's/^Version: *//p' "$file")-$TARGET
-mv "$PREFIX" "$work/$folder"
-"$(command -v gtar || command -v tar)" -C "$work" --sort=name --owner=0 --group=0 \
-  --numeric-owner --mtime=@0 -czf "$out/$folder.tar.gz" "$folder"
-tar -tzf "$out/$folder.tar.gz"
+folder=$work/$(basename "$file" .pc)-clib-$(sed -n 's/^Version: *//p' "$file")-$TARGET
+mv "$PREFIX" "$folder"
+pack "$folder"

@@ -1,4 +1,4 @@
-//! One function for C, to try `c-library.yml`.
+//! One function for C, and a program that calls it, to try `native.yml`.
 
 /// The answer.
 #[no_mangle]

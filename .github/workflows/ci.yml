@@ -190,10 +190,10 @@ jobs:
       pure: true
 
   c-library:
-    uses: ./.github/workflows/c-library.yml
+    uses: ./.github/workflows/native.yml
     with:
-      crate: shared-c-demo
-      path: scripts/demo-c
+      library: shared-c-demo
+      path: scripts/demo-native
       systems: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
       before: test -n "$TARGET"
       test: |
@@ -209,9 +209,18 @@ jobs:
             ;;
         esac
 
+  programs:
+    uses: ./.github/workflows/native.yml
+    with:
+      programs: shared-c-demo
+      name: demo
+      path: scripts/demo-native
+      before: test -n "$TARGET"
+      test: test "$(shared-c-demo)" = 42
+
   # The archives still work after they moved to another folder.
-  c-library-elsewhere:
-    needs: c-library
+  native-elsewhere:
+    needs: [c-library, programs]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -220,14 +229,20 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: c-library-linux-x86_64
+          pattern: "{c-library,programs}-linux-x86_64"
+          merge-multiple: true
+      - run: sha256sum --check *.sha256
+      - run: |
+          tar -xzf demo-v1.0.0-x86_64-unknown-linux-gnu.tar.gz
+          test "$(demo-v1.0.0-x86_64-unknown-linux-gnu/shared-c-demo)" = 42
+          test -f demo-v1.0.0-x86_64-unknown-linux-gnu/LICENSE
       - run: |
           tar -xzf shared-c-demo-clib-1.0.0-x86_64-unknown-linux-gnu.tar.gz
           cd shared-c-demo-clib-1.0.0-x86_64-unknown-linux-gnu
           test -f LICENSE && test -L lib/libshared_c_demo.so && test -f lib/libshared_c_demo.a
           export PKG_CONFIG_PATH=$PWD/lib/pkgconfig
           read -ra flags <<< "$(pkg-config --cflags --libs shared-c-demo)"
-          cc "$GITHUB_WORKSPACE/scripts/demo-c/try.c" "${flags[@]}" -Wl,-rpath,"$PWD/lib" -o demo
+          cc "$GITHUB_WORKSPACE/scripts/demo-native/try.c" "${flags[@]}" -Wl,-rpath,"$PWD/lib" -o demo
           ./demo
 
   policy:

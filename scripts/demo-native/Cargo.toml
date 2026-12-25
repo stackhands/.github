@@ -2,7 +2,7 @@
 name = "shared-c-demo"
 version = "1.0.0"
 edition = "2021"
-description = "One function for C, to try c-library.yml"
+description = "One function for C and one program, to try native.yml"
 license = "MIT"
 publish = false
 
