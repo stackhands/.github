@@ -24,7 +24,8 @@ them, and needs zizmor, cargo-deny, cocogitto and lychee.
 
 A repository states its own exceptions in the usual files: `deny.toml`, `cog.toml`,
 `.lycheeignore`, and `.github/zizmor.yml`. A repository with its own zizmor file passes
-all audits of zizmor. Without one it passes `tools/policy/zizmor.yml`.
+all audits of zizmor. Without one it passes `tools/policy/zizmor.yml`. The file
+`.github/large-blobs.txt` names the large files that its history cannot lose any more.
 
 ## Installer
 
