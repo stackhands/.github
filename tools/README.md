@@ -18,6 +18,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `wheels/exports.py WHEEL...` | Checks that each extension module exports its init function and nothing else |
 | `native/library.sh OUT` | Builds the C library of the crate `LIBRARY` with cargo-c, and packs it in the folder `OUT` |
 | `native/programs.sh OUT` | Builds the programs of the crates `PROGRAMS`, and packs them in the folder `OUT` |
+| `install/capnp.sh` | Installs the Cap'n Proto compiler from the packages of the system |
 | `runners.sh SYSTEMS` | Names the runner for each system, such as `linux-aarch64` |
 | `release/prepare.py VERSION` | Gives every file of a project the version of its next release, and writes the changelog from its fragments |
 | `release/prepare.py --check` | Checks that every file states the same version, and that the changelog can be built |
@@ -30,6 +31,20 @@ The action `tools` puts this folder into `$SHARED_TOOLS`, and the project calls 
 ```yaml
 - uses: stackhands/.github/.github/actions/tools@<commit> # main
 - run: uv run python "$SHARED_TOOLS/skills/run.py"
+```
+
+A crate that compiles Cap'n Proto schemas needs the compiler `capnp` wherever it is built.
+The workflow `native` has the scripts in `$SHARED_TOOLS`, and cibuildwheel fetches the one script:
+
+```yaml
+with:
+  library: <crate>
+  before: bash "$SHARED_TOOLS/install/capnp.sh"
+```
+
+```toml
+[tool.cibuildwheel]
+before-all = "curl -fsSL --retry 5 --retry-all-errors https://raw.githubusercontent.com/stackhands/.github/<commit>/tools/install/capnp.sh | bash"
 ```
 
 `lockfiles.sh` runs the checks in `DENY_CHECKS`, which are `advisories bans sources` by default.

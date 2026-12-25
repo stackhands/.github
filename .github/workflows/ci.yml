@@ -215,7 +215,11 @@ jobs:
       library: shared-c-demo
       path: scripts/demo-native
       systems: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
-      before: test -n "$TARGET"
+      before: |
+        case $TARGET in
+          *-windows-*) ;;
+          *) bash "$SHARED_TOOLS/install/capnp.sh" && capnp --version ;;
+        esac
       test: |
         case $TARGET in
           *-windows-*)
