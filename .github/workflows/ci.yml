@@ -59,7 +59,7 @@ jobs:
             test "$rc" -eq 2
           done
 
-      - name: Validate ecosystem.json, sync.py --check, sbom.py, and workflow YAML
+      - name: Validate ecosystem.json, sync.py --check, and workflow YAML
         run: |
           python - <<'PY'
           import glob, json, os, py_compile, subprocess, sys, tempfile, yaml
@@ -77,7 +77,7 @@ jobs:
               assert entry["name"] not in seen, f"duplicate entry: {entry['name']}"
               seen.add(entry["name"])
 
-          for py_file in sorted(glob.glob("branding/*.py") + glob.glob("tools/*.py")):
+          for py_file in sorted(glob.glob("branding/*.py")):
               py_compile.compile(py_file, doraise=True)
 
           # Exercise branding/sync.py write + --check (pass and drift detection).
@@ -102,40 +102,6 @@ jobs:
               head_html = (checkout / "docs" / "source" / "_templates" / "partials" / "extra-head.html").read_text(encoding="utf-8")
               assert 'data-token="6550f59ed4da4d9e801d82348fa33ffc"' in head_html
 
-              # Exercise tools/sbom.py on a synthetic binary and build.zig.zon.
-              fake_bin = checkout / "eb-keep-logs-0.4.0-x86_64-linux-musl"
-              fake_bin.write_bytes(b"\x7fELFstub")
-              fake_zon = checkout / "build.zig.zon"
-              fake_zon.write_text(
-                  '.{\n'
-                  '  .name = .eb_keep_logs,\n'
-                  '  .version = "0.4.0",\n'
-                  '  .dependencies = .{\n'
-                  '    .zig_common = .{\n'
-                  '      .url = "git+https://github.com/stackhands/zig-common.git?ref=v0.16.0#0123456789abcdef0123456789abcdef01234567",\n'
-                  '      .hash = "zig_common-0.16.0-abc",\n'
-                  '    },\n'
-                  '  },\n'
-                  '}\n',
-                  encoding="utf-8",
-              )
-              out = subprocess.check_output(
-                  [sys.executable, "tools/sbom.py", "--binary", str(fake_bin), "--zon", str(fake_zon), "--zig", "0.17.1", "--commit", "deadbeef"],
-                  text=True,
-              )
-              sbom_doc = json.loads(out)
-              assert sbom_doc["bomFormat"] == "CycloneDX"
-              assert sbom_doc["metadata"]["component"]["name"] == "eb-keep-logs"
-              assert sbom_doc["metadata"]["component"]["version"] == "0.4.0"
-              assert len(sbom_doc["components"]) == 2
-              dep = next(c for c in sbom_doc["components"] if c["name"] == "zig-common")
-              pinned = "0123456789abcdef0123456789abcdef01234567"
-              assert dep["version"] == pinned
-              assert dep["purl"].endswith("@" + pinned)
-              assert dep["bom-ref"].endswith("@" + pinned)
-              assert {"alg": "SHA-1", "content": pinned} in dep["hashes"]
-              assert any(p.get("name") == "git:tag" and p.get("value") == "v0.16.0" for p in dep["properties"])
-
           yaml_files = sorted(
               glob.glob(".github/workflows/*.yml")
               + glob.glob(".github/actions/*/action.yml")
@@ -146,7 +112,7 @@ jobs:
               with open(yfile, encoding="utf-8") as fh:
                   doc = yaml.safe_load(fh)
               assert isinstance(doc, dict), f"expected mapping in {yfile}"
-          print(f"Validated {len(entries)} ecosystem entries, sync.py --check, tools/sbom.py, and {len(yaml_files)} YAML files.")
+          print(f"Validated {len(entries)} ecosystem entries, sync.py --check, and {len(yaml_files)} YAML files.")
           PY
 
   scripts:

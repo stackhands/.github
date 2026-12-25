@@ -1,8 +1,7 @@
 # stackhands/.github
 
 Shared files for the stackhands organization and its sister projects: the workflows
-that every repository calls, the release installer, the branding sync, and the
-CycloneDX SBOM helper.
+that every repository calls, the release installer, and the branding sync.
 
 ## Workflows
 
@@ -37,9 +36,3 @@ tool's own binaries.
 `branding/ecosystem.json` is the list of tools. `branding/sync.py` writes
 logos, the README table, and the Sphinx navbar. `branding/scaffold_docs.py`
 writes a small Shibuya site for a tool whose README is its manual.
-
-## SBOM
-
-`tools/sbom.py` writes a CycloneDX 1.6 SBOM for a Zig release binary from
-`build.zig.zon`. A forty-character commit in a dependency URL is the package
-identity; a tag on the same URL is recorded beside it.
