@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""tools/release/check.py lets a sound release pass, and names what is wrong in another."""
+"""A sound release passes with its files and notes, and a fault in another is named."""
 
+import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
-CHECK = Path(__file__).resolve().parents[1] / "tools" / "release" / "check.py"
+TOOLS = Path(__file__).resolve().parents[1] / "tools" / "release"
+CHECK = TOOLS / "check.py"
 CHANGELOG = """\
 # Changelog
 
@@ -90,6 +93,48 @@ class Release(unittest.TestCase):
         notes = {"CHANGELOG.md": CANDIDATE["CHANGELOG.md"]}
         fault = "::error::CHANGELOG.md says nothing about 1.10.0.\n"
         self.assertEqual(self.check("v1.10.0", **SOUND | notes), (1, fault))
+
+    def gather(self, **parts):
+        for name, text in parts.items():
+            (self.root / "parts" / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / "parts" / name).write_text(text, encoding="utf-8")
+        done = subprocess.run(
+            ["bash", str(TOOLS / "gather.sh"), "v1.10.0", "parts", "files"],
+            cwd=self.root,
+            env={**os.environ, "GITHUB_REPOSITORY": "example/demo"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return done.returncode, done.stdout + done.stderr
+
+    def packed(self, name):
+        with tarfile.open(self.root / "files" / name) as archive:
+            return sorted(member.name for member in archive if member.isfile())
+
+    def test_the_files_of_all_artifacts_come_together(self):
+        parts = {
+            "bin-arm/demo-arm": "arm",
+            "bin-arm/share/man/demo.1": "manual",
+            "bin-x86/demo-x86": "x86",
+            "bin-x86/share/man/demo.1": "manual",
+        }
+        code, output = self.gather(**parts)
+        self.assertEqual(code, 0, output)
+        names = sorted(path.name for path in (self.root / "files").iterdir())
+        self.assertEqual(names, ["demo-1.10.0-share.tar.gz", "demo-arm", "demo-x86"])
+        self.assertEqual(self.packed("demo-1.10.0-share.tar.gz"), ["share/man/demo.1"])
+
+    def test_artifacts_that_disagree_are_refused(self):
+        code, output = self.gather(**{"bin-arm/demo.1": "one", "bin-x86/demo.1": "two"})
+        self.assertEqual(code, 1)
+        self.assertIn("Two artifacts have different files with the name demo.1.", output)
+
+    def test_a_release_without_files_has_the_sources(self):
+        self.check("v1.10.0")
+        code, output = self.gather()
+        self.assertEqual(code, 0, output)
+        self.assertIn("demo-1.10.0/Cargo.toml", self.packed("demo-1.10.0.tar.gz"))
 
     def test_another_name_is_no_version(self):
         self.assertEqual(self.check("nightly"), (1, "::error::The tag nightly is no version.\n"))

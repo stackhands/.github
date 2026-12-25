@@ -13,7 +13,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `release/prepare.py VERSION` | Gives every file of a project the version of its next release, and writes the changelog from its fragments |
 | `release/prepare.py --check` | Checks that every file states the same version, and that the changelog can be built |
 | `release/check.py TAG [NOTES]` | Checks a tag before its release, and writes its section of `CHANGELOG.md` to the file `NOTES` |
-| `release/files.sh TAG FILES OUT` | Writes the bill of materials of a release to the folder `OUT`, and an archive of the sources to `FILES` if that folder is empty |
+| `release/gather.sh TAG PARTS FILES` | Puts the files of all artifacts below `PARTS` into the folder `FILES`, and packs each folder among them. Without any file it packs the sources |
 
 `lockfiles.sh` runs the checks in `DENY_CHECKS`, which are `advisories bans sources` by default.
 Lock files below a folder with the name `fixtures` or `testdata` name old versions on purpose, and the script leaves them out.

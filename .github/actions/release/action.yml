@@ -1,9 +1,10 @@
 name: Release
 description: Publishes a tag on GitHub with its notes, files, bill of materials, checksums and signed statements.
 
-# The last job of a release. Its files are the artifacts of other jobs, or what a step before
-# this one put into $RUNNER_TEMP/files. Without any the release holds an archive of the
-# sources. This is the whole workflow of a project that builds nothing:
+# The last job of a release. Its files are the artifacts of other jobs, and what a step before
+# this one put into $RUNNER_TEMP/files. A folder among them becomes an archive. Without any
+# file the release holds the sources. This is the whole workflow of a project that builds
+# nothing:
 #
 #   name: release
 #   on:
@@ -56,25 +57,35 @@ runs:
       if: inputs.artifacts != ''
       with:
         pattern: ${{ inputs.artifacts }}
-        merge-multiple: true
-        path: ${{ runner.temp }}/files
-    - uses: TurtleTech-ehf/meerkat/setup@ec6a30f942600efb0cb1209e2a6e883cd89ac305 # v0.8.0
-    - name: Gather the files and write the bill of materials
-      id: files
+        path: ${{ runner.temp }}/parts
+    - name: Gather the files
       shell: bash
       env:
         TAG: ${{ inputs.tag }}
-      run: bash "$GITHUB_ACTION_PATH/../../../tools/release/files.sh" "$TAG" "$RUNNER_TEMP/files" "$RUNNER_TEMP"
+      run: bash "$GITHUB_ACTION_PATH/../../../tools/release/gather.sh" "$TAG" "$RUNNER_TEMP/parts" "$RUNNER_TEMP/files"
+    - uses: TurtleTech-ehf/meerkat/setup@ec6a30f942600efb0cb1209e2a6e883cd89ac305 # v0.8.0
+    - name: Write the bill of materials
+      id: sbom
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        name=${GITHUB_REPOSITORY##*/}
+        file="$RUNNER_TEMP/$name-${TAG#v}.cdx.json"
+        meerkat export-sbom --name "$name" --repo "$GITHUB_REPOSITORY" --version "${TAG#v}" \
+          --commit "$(git rev-parse HEAD)" --out "$file"
+        echo "file=$file" >> "$GITHUB_OUTPUT"
     # GitHub keeps attestations for public repositories.
     - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
       if: ${{ !github.event.repository.private }}
       with:
         subject-path: ${{ runner.temp }}/files/*
-        sbom-path: ${{ steps.files.outputs.sbom }}
+        sbom-path: ${{ steps.sbom.outputs.file }}
     - name: Add the bill of materials and the checksums
       shell: bash
       env:
-        SBOM: ${{ steps.files.outputs.sbom }}
+        SBOM: ${{ steps.sbom.outputs.file }}
       run: |
         set -euo pipefail
         cd "$RUNNER_TEMP/files"
