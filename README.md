@@ -11,8 +11,8 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | Workflow | What it does |
 |---|---|
 | `policy.yml` | Refuses large files in the history, actions without a pin, workflows without stated permissions, crates with an advisory, files that disagree about the version, a changelog that cannot be built, commits that are not Conventional Commits, and lock files that make no bill of materials. With `hooks: true` it runs the hooks of the repository, and with `fragments: true` it asks each pull request for a changelog entry |
-| `docs.yml` | Builds the manual in the pixi environment `docs`, checks its links, and publishes `main` on Cloudflare Pages |
-| `docs-pages.yml` | The same on GitHub Pages |
+| `docs.yml` | Builds the manual in the pixi environment `docs`, checks its links, publishes `main` on Cloudflare Pages, and waits until the public address serves that commit |
+| `docs-pages.yml` | The same on GitHub Pages, or on both hosts from one build |
 | `docs-branch.yml` | The same on the branch `gh-pages` |
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
 | `wheels.yml` | Builds the source distribution and the wheels of a Python package, and tests each of them by the settings in `pyproject.toml`. A package without compiled code gets one wheel with `pure: true` |
