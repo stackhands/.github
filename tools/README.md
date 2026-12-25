@@ -16,7 +16,8 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `skills/run.py [--no-run] [--only NAME]` | Checks each guide in `skills/`, and runs its examples and scripts |
 | `wheels/sdist.py SDIST PACKAGE` | Installs a source distribution and tests it as cibuildwheel tests a wheel |
 | `wheels/exports.py WHEEL...` | Checks that each extension module exports its init function and nothing else |
-| `c/library.sh OUT` | Builds the C library of the crate `CRATE` with cargo-c, and packs it in the folder `OUT` |
+| `native/library.sh OUT` | Builds the C library of the crate `LIBRARY` with cargo-c, and packs it in the folder `OUT` |
+| `native/programs.sh OUT` | Builds the programs of the crates `PROGRAMS`, and packs them in the folder `OUT` |
 | `runners.sh SYSTEMS` | Names the runner for each system, such as `linux-aarch64` |
 | `release/prepare.py VERSION` | Gives every file of a project the version of its next release, and writes the changelog from its fragments |
 | `release/prepare.py --check` | Checks that every file states the same version, and that the changelog can be built |

@@ -16,7 +16,7 @@ the whole text of a caller. Pin the call to a commit of `main`.
 | `docs-branch.yml` | The same on the branch `gh-pages` |
 | `docs-preview.yml` | Names the built manual of a pull request in a comment |
 | `wheels.yml` | Builds the source distribution and the wheels of a Python package, and tests each of them by the settings in `pyproject.toml`. A package without compiled code gets one wheel with `pure: true` |
-| `c-library.yml` | Builds the C library of a crate with cargo-c for each system, tries it, and packs it for the release |
+| `native.yml` | Builds the C library or the programs of a crate for each system, tries them, and packs them for the release |
 | `context7-refresh.yml` | Asks Context7 to read the documentation again |
 | `context7-docs.yml` | Publishes the documentation as Markdown on the branch `context7-docs` |
 | `release-tag.yml` | Checks a tag before anything is built from it: `main` has it, every manifest states it, and `CHANGELOG.md` has its section |
