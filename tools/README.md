@@ -13,6 +13,8 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `docs/links.sh outside SITE` | Checks that each other site that the manual names answers |
 | `wheels/sdist.py SDIST PACKAGE` | Installs a source distribution and tests it as cibuildwheel tests a wheel |
 | `wheels/exports.py WHEEL...` | Checks that each extension module exports its init function and nothing else |
+| `c/library.sh OUT` | Builds the C library of the crate `CRATE` with cargo-c, and packs it in the folder `OUT` |
+| `runners.sh SYSTEMS` | Names the runner for each system, such as `linux-aarch64` |
 | `release/prepare.py VERSION` | Gives every file of a project the version of its next release, and writes the changelog from its fragments |
 | `release/prepare.py --check` | Checks that every file states the same version, and that the changelog can be built |
 | `release/check.py TAG [NOTES]` | Checks a tag before its release, and writes its section of `CHANGELOG.md` to the file `NOTES` |
@@ -39,4 +41,5 @@ The table `[version]` in `meerkat.toml` lists the pages and headers that also na
 
 A server shows `404.html` at any address, and a script of rustdoc looks up the lines of a Rust source, such as `lib.rs.html#3-14`, in the browser.
 `links.sh inside` leaves out both.
-The address of the manual itself still has the version before, so `links.sh outside` leaves it out.
+The address of the manual itself still has the version before.
+`links.sh inside` looks up such a link in the new version, and `links.sh outside` leaves it out.
