@@ -1,7 +1,8 @@
 name: docs on GitHub Pages
 
 # docs.yml, and main is published by GitHub Pages. The calling job grants contents: read,
-# pages: write and id-token: write.
+# pages: write and id-token: write. With `cloudflare-project` the same site also goes to
+# Cloudflare Pages, as docs.yml describes.
 on:
   workflow_call:
     inputs:
@@ -10,6 +11,26 @@ on:
         required: false
         type: string
         default: docs/build
+      cloudflare-project:
+        description: Project of Cloudflare Pages that gets the same site
+        required: false
+        type: string
+        default: ""
+      cloudflare-environment:
+        description: Environment of the repository that holds the two secrets
+        required: false
+        type: string
+        default: ""
+      address:
+        description: Public address of the manual on Cloudflare Pages, which has to serve the commit after the upload
+        required: false
+        type: string
+        default: ""
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
 
 permissions:
   contents: read
@@ -19,6 +40,12 @@ jobs:
     uses: ./.github/workflows/docs.yml
     with:
       site: ${{ inputs.site }}
+      cloudflare-project: ${{ inputs.cloudflare-project }}
+      cloudflare-environment: ${{ inputs.cloudflare-environment }}
+      address: ${{ inputs.address }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   publish:
     name: publish on GitHub Pages

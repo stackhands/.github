@@ -11,6 +11,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `policy/commits.sh` | Checks that the new commits follow Conventional Commits, by `cog.toml` |
 | `docs/links.sh inside SITE` | Checks that each link within a built manual leads to a page and to a place in it, and those of the README and the guides in `skills/` too |
 | `docs/links.sh outside SITE` | Checks that each other site that these pages name answers |
+| `docs/live.sh ADDRESS COMMIT` | Waits until `ADDRESS` serves the manual of `COMMIT`, which the build writes into `source-revision.txt` of the site |
 | `docs/examples.py [--here] PAGE...` | Runs the examples of Org pages and compares what they print with the pages |
 | `docs/markdown.sh OUT` | Writes the pages of the repository to the folder `OUT` as Markdown |
 | `skills/run.py [--no-run] [--only NAME]` | Checks each guide in `skills/`, and runs its examples and scripts |
