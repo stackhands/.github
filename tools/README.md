@@ -24,7 +24,8 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `release/prepare.py --check` | Checks that every file states the same version, and that the changelog can be built |
 | `release/check.py TAG [NOTES]` | Checks a tag before its release, and writes its section of `CHANGELOG.md` to the file `NOTES` |
 | `release/gather.sh TAG PARTS FILES` | Puts the files of all artifacts below `PARTS` into the folder `FILES`, and packs each folder among them. Without any file it packs the sources |
-| `release/pypi.py FOLDER` | Tells whether PyPI has every wheel and source distribution of `FOLDER` with the same SHA-256 digest. It asks again for a minute, as an index needs some seconds after an upload |
+| `release/published.py pypi FOLDER` | Tells whether PyPI has every wheel and source distribution of `FOLDER` with the same SHA-256 digest. It asks again for a minute, as a registry needs some seconds after an upload |
+| `release/published.py crates FOLDER` | Tells the same about crates.io and the crate archives of `FOLDER` |
 
 Some scripts need the packages of the project.
 The action `tools` puts this folder into `$SHARED_TOOLS`, and the project calls them from there:

@@ -34,4 +34,4 @@ runs:
       env:
         DIST: ${{ inputs.path }}
         INDEX: ${{ inputs.index }}
-      run: python3 "$GITHUB_ACTION_PATH/../../../tools/release/pypi.py" "$DIST" --index "$INDEX"
+      run: python3 "$GITHUB_ACTION_PATH/../../../tools/release/published.py" pypi "$DIST" --index "$INDEX"

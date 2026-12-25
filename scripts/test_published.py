@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pypi.py accepts a folder that an index holds byte for byte, and names each difference."""
+"""published.py accepts a folder that a registry holds byte for byte, and names each difference."""
 
 import hashlib
 import http.server
@@ -11,7 +11,7 @@ import threading
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "release" / "pypi.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "release" / "published.py"
 FILES = {"demo-1.2.3-py3-none-any.whl": b"wheel", "demo-1.2.3.tar.gz": b"source"}
 
 
@@ -19,8 +19,10 @@ def digest(content):
     return hashlib.sha256(content).hexdigest()
 
 
-class Index(unittest.TestCase):
-    """An index on this machine answers as PyPI does, from the folder `site`."""
+class Registry(unittest.TestCase):
+    """A registry on this machine answers as PyPI and crates.io do, from the folder `site`."""
+
+    registry = "pypi"
 
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -48,16 +50,19 @@ class Index(unittest.TestCase):
         urls = [{"filename": name, "digests": {"sha256": digest(content)}} for name, content in files.items()]
         page.write_text(json.dumps({"urls": urls}))
 
-    def run_script(self, *options):
-        index = f"http://127.0.0.1:{self.server.server_address[1]}"
-        command = [sys.executable, str(SCRIPT), str(self.dist), "--index", index, "--wait", "0", *options]
+    def run_script(self, wait="0"):
+        self.host = f"127.0.0.1:{self.server.server_address[1]}"
+        command = [sys.executable, str(SCRIPT), self.registry, str(self.dist)]
+        command += ["--index", f"http://{self.host}", "--wait", wait]
         return subprocess.run(command, capture_output=True, text=True, check=False)
 
+
+class PyPI(Registry):
     def test_the_same_files_pass(self):
         self.publish(FILES)
         done = self.run_script()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn("every distribution", done.stdout)
+        self.assertIn(f"{self.host} has every file of", done.stdout)
 
     def test_an_index_with_more_files_passes(self):
         self.publish(FILES | {"demo-1.2.3-cp312-cp312-win_amd64.whl": b"other"})
@@ -74,13 +79,13 @@ class Index(unittest.TestCase):
         self.publish({"demo-1.2.3.tar.gz": FILES["demo-1.2.3.tar.gz"]})
         done = self.run_script()
         self.assertEqual(done.returncode, 1)
-        self.assertIn("::error::The index has no file demo-1.2.3-py3-none-any.whl.", done.stdout)
+        self.assertIn(f"::error::{self.host} has no file demo-1.2.3-py3-none-any.whl.", done.stdout)
 
     def test_a_missing_version_is_named(self):
         self.publish(FILES, version="1.2.2")
         done = self.run_script()
         self.assertEqual(done.returncode, 1)
-        self.assertIn("The index has no version 1.2.3 of demo", done.stdout)
+        self.assertIn(f"{self.host} has no version 1.2.3 of demo", done.stdout)
 
     def test_an_empty_folder_is_a_fault(self):
         for path in self.dist.iterdir():
@@ -93,9 +98,7 @@ class Index(unittest.TestCase):
         timer = threading.Timer(2, self.publish, [FILES])
         timer.start()
         self.addCleanup(timer.cancel)
-        index = f"http://127.0.0.1:{self.server.server_address[1]}"
-        command = [sys.executable, str(SCRIPT), str(self.dist), "--index", index, "--wait", "30"]
-        done = subprocess.run(command, capture_output=True, text=True, check=False)
+        done = self.run_script(wait="30")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_a_name_with_a_hyphen_keeps_its_version(self):
@@ -106,6 +109,56 @@ class Index(unittest.TestCase):
         urls = [{"filename": "demo-tools-1.2.3.tar.gz", "digests": {"sha256": digest(b"source")}}]
         page.write_text(json.dumps({"urls": urls}))
         self.assertEqual(self.run_script().returncode, 0)
+
+
+class Crates(Registry):
+    registry = "crates"
+
+    def setUp(self):
+        super().setUp()
+        for path in self.dist.iterdir():
+            path.unlink()
+
+    def pack(self, name, content=b"archive"):
+        (self.dist / name).write_bytes(content)
+
+    def publish(self, crate, version, content=b"archive"):
+        entry = self.root / "site" / "api" / "v1" / "crates" / crate / version
+        entry.parent.mkdir(parents=True, exist_ok=True)
+        entry.write_text(json.dumps({"version": {"checksum": digest(content)}}))
+
+    def test_the_same_archives_pass(self):
+        self.pack("demo-1.2.3.crate")
+        self.pack("demo-cli-1.2.3.crate", b"program")
+        self.publish("demo", "1.2.3")
+        self.publish("demo-cli", "1.2.3", b"program")
+        done = self.run_script()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn(f"{self.host} has every file of", done.stdout)
+
+    def test_another_digest_is_named(self):
+        self.pack("demo-1.2.3.crate")
+        self.publish("demo", "1.2.3", b"an earlier archive")
+        done = self.run_script()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("::error::demo-1.2.3.crate has the digest", done.stdout)
+
+    def test_a_missing_version_is_named(self):
+        self.pack("demo-1.2.3.crate")
+        self.publish("demo", "1.2.2")
+        done = self.run_script()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(f"{self.host} has no version 1.2.3 of demo", done.stdout)
+
+    def test_a_version_before_a_release_keeps_its_hyphen(self):
+        self.pack("demo-2-1.2.3-rc.1.crate")
+        self.publish("demo-2", "1.2.3-rc.1")
+        self.assertEqual(self.run_script().returncode, 0)
+
+    def test_a_folder_without_archives_is_a_fault(self):
+        done = self.run_script()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("holds no crate archive", done.stdout)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 name: Publish crates
-description: Uploads the crates of a release to crates.io, except for the versions that it has already.
+description: Uploads the crates of a release to crates.io, except for the versions that it has already, and compares the digests.
 
 # The job of the caller grants `id-token: write` and checks out the tag:
 #
@@ -9,7 +9,8 @@ description: Uploads the crates of a release to crates.io, except for the versio
 #       with:
 #         crates: demo demo-cli
 #
-# Every package is built before the job has a token, so no build script sees one.
+# Every package is built before the job has a token, so no build script sees one. After the
+# upload crates.io has to tell the SHA-256 digest of each archive that this job packed.
 inputs:
   crates:
     description: Names of the crates. Cargo finds the order in which they depend on each other
@@ -91,3 +92,13 @@ runs:
       run: |
         read -ra words <<< "$PACKAGES $OPTIONS"
         cargo publish --locked --no-verify "${words[@]}"
+
+    - name: Compare the archives with the digests of crates.io
+      if: steps.find.outputs.packages != '' && inputs.dry-run != 'true'
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        RUSTUP_TOOLCHAIN: stable
+      run: |
+        target=$(cargo metadata --no-deps --format-version 1 | jq --raw-output .target_directory)
+        python3 "$GITHUB_ACTION_PATH/../../../tools/release/published.py" crates "$target/package"
