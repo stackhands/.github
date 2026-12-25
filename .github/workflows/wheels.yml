@@ -136,7 +136,10 @@ jobs:
         name: Install the Rust toolchain that the project names
         run: |
           cd "$ROOT"
-          if compgen -G "rust-toolchain*" > /dev/null; then rustc --version; fi
+          if git ls-files | grep -qE '(^|/)rust-toolchain(\.toml)?$'; then
+            cd "$PACKAGE"
+            rustup toolchain install
+          fi
       - &beside
         name: Fetch the repositories that the crates expect beside this one
         if: inputs.beside != ''
