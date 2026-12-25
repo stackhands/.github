@@ -10,7 +10,7 @@ the whole text of a caller. Pin the call to a commit of `main`.
 
 | Workflow | What it does |
 |---|---|
-| `policy.yml` | Refuses large files in the history, actions without a pin, workflows without stated permissions, crates with an advisory, files that disagree about the version, a changelog that cannot be built, commits that are not Conventional Commits, and lock files that make no bill of materials |
+| `policy.yml` | Refuses large files in the history, actions without a pin, workflows without stated permissions, crates with an advisory, files that disagree about the version, a changelog that cannot be built, commits that are not Conventional Commits, and lock files that make no bill of materials. With `hooks: true` it runs the hooks of the repository, and with `fragments: true` it asks each pull request for a changelog entry |
 | `docs.yml` | Builds the manual in the pixi environment `docs`, checks its links, and publishes `main` on Cloudflare Pages |
 | `docs-pages.yml` | The same on GitHub Pages |
 | `docs-branch.yml` | The same on the branch `gh-pages` |
