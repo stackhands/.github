@@ -16,7 +16,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `release/files.sh TAG FILES OUT` | Writes the bill of materials of a release to the folder `OUT`, and an archive of the sources to `FILES` if that folder is empty |
 
 `lockfiles.sh` runs the checks in `DENY_CHECKS`, which are `advisories bans sources` by default.
-It leaves out each lock file below a folder with the name `fixtures` or `testdata`, because those name old versions on purpose.
+Lock files below a folder with the name `fixtures` or `testdata` name old versions on purpose, and the script leaves them out.
 
 `commits.sh` reads the commit before the new ones from `BASE`.
 Without it, or after a forced push, only the last commit is new.
@@ -34,5 +34,6 @@ pre_bump_hooks = [
 It knows the usual manifests and lock files.
 The table `[version]` in `meerkat.toml` lists the pages and headers that also name the version.
 
-`links.sh inside` leaves out `404.html`, because a server shows that page at any address, and the lines of a Rust source, such as `lib.rs.html#3-14`, because a script of rustdoc looks them up in the browser.
-`links.sh outside` leaves out the address of the manual itself, because the version there is the one before.
+A server shows `404.html` at any address, and a script of rustdoc looks up the lines of a Rust source, such as `lib.rs.html#3-14`, in the browser.
+`links.sh inside` leaves out both.
+The address of the manual itself still has the version before, so `links.sh outside` leaves it out.
