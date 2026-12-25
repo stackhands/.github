@@ -45,7 +45,7 @@ on:
         type: string
         default: ""
       fragments:
-        description: A pull request has to add a changelog entry for towncrier
+        description: Ask each pull request for a changelog entry, unless it has the label skip-changelog
         required: false
         type: boolean
         default: false
@@ -109,7 +109,10 @@ jobs:
         run: pipx run "$RUNNER_TEMP/shared/tools/release/prepare.py" --check
 
       - name: The pull request has a changelog entry
-        if: ${{ !cancelled() && inputs.fragments && github.event_name == 'pull_request' }}
+        if: >-
+          ${{ !cancelled() && inputs.fragments && github.event_name == 'pull_request'
+          && github.actor != 'dependabot[bot]'
+          && !contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: pipx run towncrier==26.9.0 check --compare-with "$BASE"
