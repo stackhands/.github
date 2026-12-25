@@ -8,6 +8,9 @@ Each wheel, source distribution or crate archive of FOLDER names a project and a
 registry tells the SHA-256 digest of each file of that version. A file that the registry lacks,
 or has with another digest, is a fault. A registry needs some seconds after an upload, so the
 question is asked again until the time is up.
+
+For the crates FOLDER is the folder `package` of cargo. Since 1.93 `cargo publish` leaves the
+archives in `tmp-crate` below it, and `cargo package` still puts its own beside that folder.
 """
 
 import argparse
@@ -54,6 +57,12 @@ def crate(path: Path) -> tuple[str, str]:
     if not found:
         sys.exit(f"::error::{path.name} does not name a crate and its version.")
     return found[1], found[2]
+
+
+def uploads(folder: Path) -> Path:
+    """The folder below `package` in which this cargo left the archives that it uploaded."""
+    newer = folder / "tmp-crate"
+    return newer if any(newer.glob("*.crate")) else folder
 
 
 def on_pypi(index: str, project: str, version: str) -> Listing:
@@ -115,13 +124,14 @@ def main() -> int:
     parser.add_argument("--wait", type=float, default=60, help="seconds to keep asking")
     options = parser.parse_args()
     registry = REGISTRIES[options.registry]
+    folder = uploads(options.folder) if options.registry == "crates" else options.folder
     index = (options.index or registry.index).rstrip("/")
     host = urllib.parse.urlsplit(index).netloc
 
     end = time.monotonic() + options.wait
     while True:
         try:
-            found = faults(options.folder, registry, lambda *release: registry.listed(index, *release), host)
+            found = faults(folder, registry, lambda *release: registry.listed(index, *release), host)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError) as error:
             found = [f"{host} did not answer: {error}"]
         if not found or time.monotonic() >= end:
@@ -130,7 +140,7 @@ def main() -> int:
     for fault in found:
         print(f"::error::{fault}")
     if not found:
-        print(f"{host} has every file of {options.folder} with the same digest.")
+        print(f"{host} has every file of {folder} with the same digest.")
     return 1 if found else 0
 
 
