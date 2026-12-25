@@ -66,6 +66,17 @@ jobs:
     name: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: >-
+        stackhands-docs-build-${{ github.workflow }}-${{ inputs.site }}-${{ github.event.pull_request.number
+        || (github.event_name == 'push'
+        && startsWith(github.ref, 'refs/heads/')
+        && !startsWith(github.ref, 'refs/heads/release/')
+        && github.ref != 'refs/heads/develop'
+        && github.ref != 'refs/heads/main'
+        && github.ref)
+        || github.run_id }}
+      cancel-in-progress: true
     steps:
       # The commits date the pages, and the tags name the version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,6 +123,17 @@ jobs:
     if: github.ref != 'refs/heads/main' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: >-
+        stackhands-docs-links-${{ github.workflow }}-${{ inputs.site }}-${{ github.event.pull_request.number
+        || (github.event_name == 'push'
+        && startsWith(github.ref, 'refs/heads/')
+        && !startsWith(github.ref, 'refs/heads/release/')
+        && github.ref != 'refs/heads/develop'
+        && github.ref != 'refs/heads/main'
+        && github.ref)
+        || github.run_id }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
