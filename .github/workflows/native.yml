@@ -63,7 +63,7 @@ on:
         type: string
         default: ""
       before:
-        description: Shell commands before the build. $TARGET names the system, such as aarch64-apple-darwin
+        description: Shell commands before the build. $TARGET names the system, such as aarch64-apple-darwin, and $SHARED_TOOLS the folder of the shared scripts
         required: false
         type: string
         default: ""

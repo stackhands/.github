@@ -1,7 +1,10 @@
 # shellcheck shell=bash
 # The scripts beside this file source it. It makes the folder $1 and a folder of its own, $out
 # and $work, installs Rust, and names the system that the compiler builds for in $TARGET.
+# $SHARED_TOOLS is the folder of the shared scripts, for the commands of the caller.
 
+SHARED_TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export SHARED_TOOLS
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
 work=$(mktemp -d)
