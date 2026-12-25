@@ -130,7 +130,8 @@ jobs:
       - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
         with:
           install-only: true
-      - run: shellcheck tools/*/*.sh
+      - run: command -v pandoc || { sudo apt-get update -qq && sudo apt-get install -qq pandoc; }
+      - run: shellcheck tools/*.sh tools/*/*.sh
       - run: python3 -m unittest discover -s scripts -v
 
   crates:
@@ -187,6 +188,47 @@ jobs:
       package: scripts/demo-wheel
       pyproject: pure.toml
       pure: true
+
+  c-library:
+    uses: ./.github/workflows/c-library.yml
+    with:
+      crate: shared-c-demo
+      path: scripts/demo-c
+      systems: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
+      before: test -n "$TARGET"
+      test: |
+        case $TARGET in
+          *-windows-*)
+            gcc -I "$PREFIX/include" try.c "$PREFIX/bin/shared_c_demo.dll" -o demo.exe
+            PATH="$(cygpath "$PREFIX")/bin:$PATH" ./demo.exe
+            ;;
+          *)
+            read -ra flags <<< "$(pkg-config --cflags --libs shared-c-demo)"
+            cc try.c "${flags[@]}" -Wl,-rpath,"$PREFIX/lib" -o demo
+            ./demo
+            ;;
+        esac
+
+  # The archives still work after they moved to another folder.
+  c-library-elsewhere:
+    needs: c-library
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: c-library-linux-x86_64
+      - run: |
+          tar -xzf shared-c-demo-clib-1.0.0-x86_64-unknown-linux-gnu.tar.gz
+          cd shared-c-demo-clib-1.0.0-x86_64-unknown-linux-gnu
+          test -f LICENSE && test -L lib/libshared_c_demo.so && test -f lib/libshared_c_demo.a
+          export PKG_CONFIG_PATH=$PWD/lib/pkgconfig
+          read -ra flags <<< "$(pkg-config --cflags --libs shared-c-demo)"
+          cc "$GITHUB_WORKSPACE/scripts/demo-c/try.c" "${flags[@]}" -Wl,-rpath,"$PWD/lib" -o demo
+          ./demo
 
   policy:
     uses: ./.github/workflows/policy.yml

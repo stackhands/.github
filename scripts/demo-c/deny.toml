@@ -1,0 +1,4 @@
+# This crate depends on no other.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

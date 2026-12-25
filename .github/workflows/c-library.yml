@@ -1,0 +1,135 @@
+name: C library
+
+# The C library of a crate for each system. cargo-c builds it from the table
+# [package.metadata.capi] of the crate, so that `cargo cinstall` gives the same files on any
+# other machine. The release job of the caller takes the artifacts c-library-*:
+#
+#   jobs:
+#     library:
+#       uses: stackhands/.github/.github/workflows/c-library.yml@<commit> # <version>
+#       with:
+#         crate: <crate>
+#
+# The archive of the library demo has the name demo-clib-VERSION-TARGET.tar.gz, such as
+# demo-clib-1.0.0-x86_64-unknown-linux-gnu.tar.gz. It holds include/, lib/ and lib/pkgconfig/,
+# and it works from any folder. The Linux libraries need glibc 2.28 or later.
+#
+# On a tag it first checks the tag, as release-tag.yml does.
+on:
+  workflow_call:
+    inputs:
+      crate:
+        description: Crate with the table [package.metadata.capi]
+        required: true
+        type: string
+      path:
+        description: Folder of Cargo.toml and LICENSE
+        required: false
+        type: string
+        default: "."
+      systems:
+        description: Words from linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64 windows-x86_64
+        required: false
+        type: string
+        default: linux-x86_64 linux-aarch64 macos-arm64 windows-x86_64
+      features:
+        description: Features of the crate. cargo-c itself adds the feature capi
+        required: false
+        type: string
+        default: ""
+      toolchain:
+        description: Version of Rust
+        required: false
+        type: string
+        default: stable
+      before:
+        description: Shell commands before the build. $TARGET names the system, such as aarch64-apple-darwin
+        required: false
+        type: string
+        default: ""
+      build:
+        description: Shell commands that take the place of cargo-c, and install the library into the folder $PREFIX
+        required: false
+        type: string
+        default: ""
+      test:
+        description: Shell commands that try the library in $PREFIX. pkg-config finds it
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tag:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/release-tag.yml
+
+  systems:
+    name: systems
+    needs: tag
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      systems: ${{ steps.systems.outputs.matrix }}
+    steps:
+      - &scripts
+        uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
+        with:
+          repository: ${{ job.workflow_repository }}
+          commit: ${{ job.workflow_sha }}
+      - name: Choose a runner for each system
+        id: systems
+        env:
+          SYSTEMS: ${{ inputs.systems }}
+        run: bash "$RUNNER_TEMP/shared/tools/runners.sh" "$SYSTEMS" >> "$GITHUB_OUTPUT"
+
+  library:
+    name: C library (${{ matrix.system }})
+    needs: systems
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.systems.outputs.systems) }}
+    env:
+      CRATE: ${{ inputs.crate }}
+      FEATURES: ${{ inputs.features }}
+      TOOLCHAIN: ${{ inputs.toolchain }}
+      BEFORE: ${{ inputs.before }}
+      BUILD: ${{ inputs.build }}
+      TEST: ${{ inputs.test }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *scripts
+      - name: Build, try and pack the library
+        env:
+          FOLDER: ${{ inputs.path }}
+          x86_64: quay.io/pypa/manylinux_2_28_x86_64@sha256:bebc4d849e2a03ded5255f6ab2bc20accf34e892eb2f2e5d9d8341acf8836058 # 2026.12.24-1
+          aarch64: quay.io/pypa/manylinux_2_28_aarch64@sha256:d2196af56918e44fe6bac0940fd5b8eeb5ca320fa0e451b1eb314780f7516ace # 2026.12.24-1
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            image=$(uname -m)
+            docker run --rm --volume "$PWD:/work" --volume "$RUNNER_TEMP/shared:/shared:ro" \
+              --workdir "/work/$FOLDER" --env CRATE --env FEATURES --env TOOLCHAIN \
+              --env BEFORE --env BUILD --env TEST "${!image}" \
+              bash /shared/tools/c/library.sh /work/c-library
+          else
+            cd "$FOLDER"
+            bash "$RUNNER_TEMP/shared/tools/c/library.sh" "$GITHUB_WORKSPACE/c-library"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: c-library-${{ matrix.system }}
+          path: c-library/*.tar.gz
+          if-no-files-found: error
