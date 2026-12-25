@@ -2,7 +2,6 @@ name: ci
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -149,3 +148,26 @@ jobs:
               assert isinstance(doc, dict), f"expected mapping in {yfile}"
           print(f"Validated {len(entries)} ecosystem entries, sync.py --check, tools/sbom.py, and {len(yaml_files)} YAML files.")
           PY
+
+  policy-checks:
+    name: the policy tells a sound repository from a faulty one
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tools of policy.yml, at the same versions.
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3,zizmor@1.33.1
+      - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
+        with:
+          install-only: true
+      - name: Lint the checks
+        run: shellcheck tools/policy/*.sh
+      - name: Run the checks on small repositories
+        run: python3 scripts/test_policy.py -v
+
+  policy:
+    uses: ./.github/workflows/policy.yml

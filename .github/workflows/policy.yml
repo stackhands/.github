@@ -1,0 +1,94 @@
+name: policy
+
+# The checks that every repository passes, whatever it is written in. This is the whole
+# workflow of a caller:
+#
+#   name: policy
+#   on:
+#     push:
+#     pull_request:
+#     schedule:
+#       - cron: "23 5 * * 1"
+#   permissions:
+#     contents: read
+#   jobs:
+#     policy:
+#       uses: stackhands/.github/.github/workflows/policy.yml@<commit> # <version>
+#
+# The weekly run reports an advisory that is published while the repository rests.
+on:
+  workflow_call:
+    inputs:
+      file-size-threshold:
+        description: Size from which a file in the history is refused
+        required: false
+        type: string
+        default: 1M
+      deny-checks:
+        description: Checks of cargo-deny for each Cargo.lock
+        required: false
+        type: string
+        default: advisories bans sources
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    name: history, workflows, dependencies, commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the scripts of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .policy
+          persist-credentials: false
+
+      - name: Keep the scripts out of the repository that they check
+        run: |
+          mv .policy "$RUNNER_TEMP/policy"
+          echo "$RUNNER_TEMP/policy/tools/policy" >> "$GITHUB_PATH"
+
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3,zizmor@1.33.1
+
+      - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
+        with:
+          install-only: true
+
+      - name: No large file is in the history
+        uses: HaoZeke/large-file-auditor@89121a5c3c35c73685264379b7ac099247bfaa93 # v0.2.0
+        with:
+          file-size-threshold: ${{ inputs.file-size-threshold }}
+          git-filter-repo-version: "2.47.0"
+
+      # A check that fails does not hide what the others find.
+      - name: Each action is pinned, and each workflow states its permissions
+        if: ${{ !cancelled() }}
+        run: workflows.sh
+
+      - name: No lock file names a crate with an advisory
+        if: ${{ !cancelled() }}
+        env:
+          DENY_CHECKS: ${{ inputs.deny-checks }}
+          # The newest manifest format can be newer than the toolchain that a project builds with.
+          RUSTUP_TOOLCHAIN: stable
+        run: lockfiles.sh
+
+      # Commits on a topic branch are drafts, and are still folded.
+      - name: New commits follow Conventional Commits
+        if: >-
+          ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push'
+          && contains(fromJSON('["main", "master", "develop"]'), github.ref_name))) }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: commits.sh
