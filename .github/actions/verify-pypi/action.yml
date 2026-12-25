@@ -1,0 +1,37 @@
+name: Verify PyPI
+description: Fails unless the index has every distribution of a folder with the same SHA-256 digest.
+
+# The step after the upload, in the job of the caller:
+#
+#   steps:
+#     - uses: actions/download-artifact@<commit> # <version>
+#       with:
+#         pattern: dist-*
+#         path: dist
+#         merge-multiple: true
+#     - uses: pypa/gh-action-pypi-publish@<commit> # <version>
+#       with:
+#         skip-existing: true
+#     - uses: stackhands/.github/.github/actions/verify-pypi@<commit> # main
+#
+# With `skip-existing` a file of an earlier run stays in the index. This step tells whether it
+# is the file that this run built, which the release on GitHub then carries and signs.
+inputs:
+  path:
+    description: Folder of the wheels and the source distribution
+    required: false
+    default: dist
+  index:
+    description: Address of the index
+    required: false
+    default: https://pypi.org
+
+runs:
+  using: composite
+  steps:
+    - name: Compare the distributions with the files of the index
+      shell: bash
+      env:
+        DIST: ${{ inputs.path }}
+        INDEX: ${{ inputs.index }}
+      run: python3 "$GITHUB_ACTION_PATH/../../../tools/release/pypi.py" "$DIST" --index "$INDEX"
