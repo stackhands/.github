@@ -2,6 +2,12 @@
 
 <!-- towncrier release notes start -->
 
+## [Unreleased]
+
+### Fixed
+
+- Localized Rust archives have stable member metadata even when the archiver writes timestamps by default. An unchanged build keeps the archive timestamp, and a failed build preserves the last complete archive.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added
