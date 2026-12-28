@@ -178,6 +178,46 @@ class Helpers(unittest.TestCase):
 
 
 class FakeCargoEndToEnd(unittest.TestCase):
+    def test_shared_library_rebuild_preserves_only_identical_outputs(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            built = root / "build"
+            built.mkdir()
+            source = built / "libdemo.so"
+            output = root / "install" / source.name
+            source.write_bytes(b"first")
+            MOD.copy_artifact(built, source.name, output, ())
+            os.utime(output, (1000, 1000))
+            before = output.stat()
+            MOD.copy_artifact(built, source.name, output, ())
+            self.assertEqual(output.stat().st_mtime_ns, before.st_mtime_ns)
+            self.assertEqual(output.stat().st_ino, before.st_ino)
+
+            # A timestamp and a size alone cannot establish equal contents.
+            source.write_bytes(b"other")
+            os.utime(source, (1000, 1000))
+            MOD.copy_artifact(built, source.name, output, ())
+            self.assertEqual(output.read_bytes(), b"other")
+
+    def test_interrupted_copy_does_not_destroy_a_linked_library(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            source = root / "libdemo.so"
+            output = root / "install" / source.name
+            source.write_bytes(b"first")
+            MOD.copy_artifact(root, source.name, output, ())
+
+            def fail_copy(_, target):
+                Path(target).write_bytes(b"incomplete")
+                raise OSError("interrupted")
+
+            with patch.object(shutil, "copy2", side_effect=fail_copy):
+                source.write_bytes(b"rebuild")
+                with self.assertRaisesRegex(OSError, "interrupted"):
+                    MOD.copy_artifact(root, source.name, output, ())
+            self.assertEqual(output.read_bytes(), b"first")
+            self.assertEqual(list(output.parent.iterdir()), [output])
+
     def test_localized_archive_survives_a_nondeterministic_archiver(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
