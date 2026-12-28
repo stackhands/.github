@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for tools/native/meson_cargo_build.py."""
 
+import ctypes
 import importlib.util
 import json
 import os
@@ -274,6 +275,34 @@ with Path(sys.argv[2]).open("r+b") as out:
                 with self.assertRaises(FileNotFoundError):
                     MOD.main([*args[:-1], str(root / "absent-objcopy")])
                 self.assertEqual(result.read_bytes(), original)
+
+    @unittest.skipUnless(sys.platform == "linux", "ELF section groups")
+    def test_localized_archive_links_beside_another_with_the_same_group(self):
+        # Both objects hold the hidden DW.ref.__gxx_personality_v0 in a COMDAT
+        # group, as Rust archives hold DW.ref.rust_eh_personality.
+        source = (
+            'extern "C" int {0}_throws(int); extern "C" int {0}_value(int x)'
+            "{{ try {{ return {0}_throws(x); }} catch (...) {{ return 7; }} }}"
+            'extern "C" int {0}_throws(int x) {{ throw x; }}'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ("demo", "other"):
+                subprocess.run(
+                    ["c++", "-x", "c++", "-fPIC", "-c", "-", "-o", root / f"{name}.o"],
+                    input=source.format(name).encode(),
+                    check=True,
+                )
+            archive = root / "libdemo.a"
+            subprocess.check_call(["ar", "crs", archive, root / "demo.o"])
+            MOD.localize_static_archive(archive, ["demo_"], "objcopy", "nm", os.environ)
+            subprocess.check_call(
+                ["c++", "-shared", "-o", root / "libboth.so"]
+                + ["-Wl,--whole-archive", archive, "-Wl,--no-whole-archive"]
+                + [root / "other.o"]
+            )
+            both = ctypes.CDLL(str(root / "libboth.so"))
+            self.assertEqual((both.demo_value(1), both.other_value(1)), (7, 7))
 
     def test_separate_crate_types_and_alias_copy(self):
         with tempfile.TemporaryDirectory() as td:
