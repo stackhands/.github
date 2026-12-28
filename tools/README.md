@@ -49,8 +49,11 @@ with:
 
 ```toml
 [tool.cibuildwheel]
-before-all = "curl -fsSL --retry 5 --retry-all-errors https://raw.githubusercontent.com/stackhands/.github/<commit>/tools/install/capnp.sh | bash"
+before-all = "curl -fsSL --retry 5 -o /tmp/capnp.sh https://raw.githubusercontent.com/stackhands/.github/<commit>/tools/install/capnp.sh && bash /tmp/capnp.sh"
 ```
+
+The `curl` of the manylinux images is older than `--retry-all-errors` and refuses it.
+The script goes to a file first, because a pipe into `bash` hides a failed download.
 
 `lockfiles.sh` runs the checks in `DENY_CHECKS`, which are `advisories bans sources` by default.
 Lock files below a folder with the name `fixtures` or `testdata` name old versions on purpose, and the script leaves them out.
