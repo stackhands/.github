@@ -198,6 +198,7 @@ class FakeCargoEndToEnd(unittest.TestCase):
             os.utime(source, (1000, 1000))
             MOD.copy_artifact(built, source.name, output, ())
             self.assertEqual(output.read_bytes(), b"other")
+            self.assertGreater(output.stat().st_mtime_ns, before.st_mtime_ns)
 
     def test_interrupted_copy_does_not_destroy_a_linked_library(self):
         with tempfile.TemporaryDirectory() as work:
