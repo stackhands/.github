@@ -1,7 +1,7 @@
 # Releasing
 
 A release is a signed tag `vX.Y.Z` on `main`.
-This guide holds for every project that calls the shared workflows.
+Use this guide for projects that call the shared workflows.
 The `RELEASING.md` or `CONTRIBUTING.md` of a project says what else its releases need.
 
 ## Steps
@@ -55,9 +55,9 @@ The `RELEASING.md` or `CONTRIBUTING.md` of a project says what else its releases
 8. If the release is a draft, publish it.
    Where the repository has immutable releases, nobody can change its files after that.
 
-The workflow refuses a tag that disagrees with a manifest, that has no section in `CHANGELOG.md`, or that `main` does not have.
-It leaves no release then.
-Fix the cause, delete the tag here and on the remote, and tag again.
+The tag check compares the version with each manifest and looks for its section in `CHANGELOG.md`.
+It also checks that the default release branch contains the tagged commit.
+If a check fails, correct the cause before a new release. Keep published tags intact.
 
 ## What protects a release
 
