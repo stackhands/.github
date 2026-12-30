@@ -6,6 +6,8 @@
 
 ### Fixed
 
+- The release guide distinguishes a tag pattern from a requirement for independent approval.
+
 - Localized Rust archives have stable member metadata even when the archiver writes timestamps by default. An unchanged build keeps the archive timestamp, and a failed build preserves the last complete archive.
 - A Rust archive with localized symbols links into one shared library with another Rust archive. The linker stopped at the hidden symbol `DW.ref.rust_eh_personality`.
 

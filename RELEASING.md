@@ -34,15 +34,16 @@ The `RELEASING.md` or `CONTRIBUTING.md` of a project says what else its releases
    It gives every manifest, lock file and listed page the new version, and writes the section of `CHANGELOG.md` from the fragments.
 4. Push `main`.
    A release branch goes into `main` with a merge commit once its checks pass, so that `main` has the tagged commit.
-5. Sign the tag, and push it:
+5. [Check the release rules](#what-protects-a-release) before you sign and push the tag.
 
    ```sh
    git tag -s -f vX.Y.Z -m "NAME X.Y.Z" 'vX.Y.Z^{}'
    git push origin vX.Y.Z
    ```
 
-6. If the project has the environment `release`, its workflow waits for a reviewer.
-   Check that the run belongs to the tag, then approve it.
+6. Check the tag, commit and workflow for the run.
+   A job that uses `release` waits for approval when the environment has required reviewers.
+   Send the run to a reviewer who can check the tagged commit and the workflow.
 7. Check the release.
    It has the files, a bill of materials with the ending `.cdx.json`, and `SHA256SUMS`.
    This command checks where a file was built:
@@ -60,11 +61,17 @@ Fix the cause, delete the tag here and on the remote, and tag again.
 
 ## What protects a release
 
-The check of the tag stops a tag on the wrong commit.
-It does not stop a person with write access who tags a commit with an edited workflow, as GitHub runs the workflow of the tagged commit.
-Two settings of the repository cover that case:
+GitHub runs the workflow from the tagged commit.
+Review the workflow with the code it releases.
+Check the repository settings before the push, since an eligible tag can start a job immediately.
 
-- A tag ruleset on `v*` restricts who creates, moves or deletes the tags of releases.
-- The jobs that may write or that receive a token run in the environment `release`.
-  It has a required reviewer, and its deployment rule admits the tags `v*` only.
-  An edited workflow gets those permissions only after a second person has approved the run.
+- A tag ruleset controls who can create, move or delete a matching tag.
+- The deployment rules for the `release` environment select which branches or tags can run jobs that use it.
+  Restrict the release jobs to tags matching `v*`. This pattern checks the tag name.
+- [Required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers) make a job wait for one of the listed people or teams to approve it.
+  Choose a reviewer with access to the repository. For an independent review, turn on **Prevent self-review** and require administrators to follow the same review rules.
+
+In **Settings**, open **Environments**, then **release**.
+Check the tag patterns and the reviewers separately.
+Check that each publishing job names this environment.
+A release with only a tag pattern can proceed without a second person seeing the run.
