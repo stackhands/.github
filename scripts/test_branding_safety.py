@@ -150,6 +150,17 @@ class BrandingSafety(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
 
+    def test_extract_clearsigned_body_skips_armor_headers(self):
+        sync = load("sync")
+        body = sync.security_txt_body("eb-local")
+        signed = (
+            "-----BEGIN PGP SIGNED MESSAGE-----\n"
+            "Hash: SHA512\n\n"
+            + body
+            + "\n-----BEGIN PGP SIGNATURE-----\nfake-sig\n-----END PGP SIGNATURE-----\n"
+        )
+        self.assertEqual(sync._extract_clearsigned_body(signed), body)
+
 
 if __name__ == "__main__":
     unittest.main()

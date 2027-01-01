@@ -443,7 +443,7 @@ def _extract_clearsigned_body(text):
     sig = "-----BEGIN PGP SIGNATURE-----"
     if marker not in text or sig not in text:
         return None
-    after = text.split(marker, 1)[1]
+    after = text.split(marker, 1)[1].lstrip("\r\n")
     body_part = after.split(sig, 1)[0]
     lines = body_part.splitlines()
     idx = 0
