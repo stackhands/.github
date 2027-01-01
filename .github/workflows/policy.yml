@@ -90,7 +90,7 @@ jobs:
           BESIDE: ${{ inputs.beside }}
         run: bash "$RUNNER_TEMP/shared/tools/policy/beside.sh" ..
 
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-deny@0.22.3,zizmor@1.33.1${{ inputs.hooks && ',prek@0.6.1' || '' }}
 
@@ -151,7 +151,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash "$RUNNER_TEMP/shared/tools/policy/commits.sh"
 
-      - uses: TurtleTech-ehf/meerkat/setup@69aefca69b3510d2b38b6f51d2c29781caf4b580 # v0.10.0
+      - uses: TurtleTech-ehf/meerkat/setup@5c03bc529c507ed3610d4ce5fe126feac9e7510c # v0.10.4
         if: ${{ !cancelled() }}
 
       - name: The lock files and manifests make a bill of materials
