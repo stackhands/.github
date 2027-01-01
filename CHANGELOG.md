@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `links.sh outside` no longer stops at a link from the root of the site, such as `/llms.txt`.
+
 ## [0.2.1] - 2026-12-31
 
 ### Fixed

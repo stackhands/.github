@@ -101,6 +101,11 @@ class Outside(Manual):
         code, output = self.links("outside")
         self.assertEqual(code, 0, output)
 
+    def test_a_link_from_the_root_of_the_site_belongs_to_the_manual(self):
+        self.page("guide/index.html", "/llms.txt")
+        code, output = self.links("outside")
+        self.assertEqual(code, 0, output)
+
     def test_a_site_that_does_not_answer_is_named(self):
         self.page("index.html", HOST + "other/")
         code, output = self.links("outside")
