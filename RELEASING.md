@@ -65,7 +65,8 @@ GitHub runs the workflow from the tagged commit.
 Review the workflow with the code it releases.
 Check the repository settings before the push, since an eligible tag can start a job immediately.
 
-- A tag ruleset controls who can create, move or delete a matching tag.
+- In the [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#restrict-creations), check **Restrict creations**, **Restrict updates** and **Restrict deletions** separately.
+  Check which roles can bypass each ruleset. A rule that protects published tags from edits can still allow a writer to create a new tag.
 - The deployment rules for the `release` environment select which branches or tags can run jobs that use it.
   Restrict the release jobs to tags matching `v*`. This pattern checks the tag name.
 - [Required reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers) make a job wait for one of the listed people or teams to approve it.
