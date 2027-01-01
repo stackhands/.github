@@ -124,7 +124,7 @@ jobs:
         with:
           persist-credentials: false
       # The tools of policy.yml and docs.yml, at the same versions.
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-deny@0.22.3,zizmor@1.33.1,lychee@0.24.2
       - uses: cocogitto/cocogitto-action@52d0023b4396897f1815648e553db2ab8d782f3a # v4.2.0
