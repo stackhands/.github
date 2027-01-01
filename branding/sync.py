@@ -297,6 +297,12 @@ def _upsert_marked_block(existing, begin, end, block):
     return existing.rstrip("\n") + "\n" + block + "\n"
 
 
+WEBFONTS_HTML = """{%- if pathto is defined -%}
+<link rel="preload" href="{{ pathto('_static/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2', 1) }}" as="font" type="font/woff2" crossorigin>
+{%- endif -%}
+"""
+
+
 def write_analytics_templates(name, templates_dir, check=False, drifted=None):
     if drifted is None:
         drifted = []
@@ -310,6 +316,8 @@ def write_analytics_templates(name, templates_dir, check=False, drifted=None):
     updated = _upsert_marked_block(existing, ANTICS_BEGIN, ANTICS_END, antics_head_block(name))
     updated = _upsert_marked_block(updated, SOTA_BEGIN, SOTA_END, sota_head_block(name))
     _sync_text(head_path, updated, check, drifted)
+    webfonts_path = os.path.join(partials_dir, "webfonts.html")
+    _sync_text(webfonts_path, WEBFONTS_HTML, check, drifted)
     foot_path = os.path.join(partials_dir, "site-foot.html")
     _sync_text(foot_path, SITE_FOOT_HTML, check, drifted)
 

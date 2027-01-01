@@ -98,6 +98,9 @@ class BrandingSafety(unittest.TestCase):
             self.assertIn('rel="alternate" type="text/markdown"', head)
             self.assertIn('rel="service-doc" type="application/json"', head)
             self.assertIn("stackhands-webmcp.js", head)
+            webfonts = (checkout / "docs" / "_templates" / "partials" / "webfonts.html").read_text(encoding="utf-8")
+            self.assertIn("atkinson-hyperlegible-next-latin-wght-normal.woff2", webfonts)
+            self.assertNotIn("fonts.googleapis.com", webfonts)
 
             self.assertTrue((checkout / "docs" / "_static" / "stackhands-webmcp.js").is_file())
             self.assertTrue((checkout / "docs" / "_static" / "fonts" / "atkinson-hyperlegible-next-latin-wght-normal.woff2").is_file())
