@@ -96,11 +96,13 @@ jobs:
           SITE: ${{ inputs.site }}
         run: |
           pixi run --locked -e docs docbld
+          rm -rf "$SITE/.doctrees" "$SITE/.buildinfo"
           git rev-parse HEAD > "$SITE/source-revision.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: documentation
           path: ${{ inputs.site }}
+          include-hidden-files: true
           retention-days: 14
       - &scripts
         uses: stackhands/.github/.github/actions/scripts@28fd27f87febd9a28f1f36492b0ddfad7c8e55f1 # main
@@ -164,6 +166,11 @@ jobs:
       - name: A repository without the token does not publish
         if: env.TOKEN == ''
         run: echo "::warning title=The manual is not published::This repository has no secret CLOUDFLARE_API_TOKEN."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.TOKEN != ''
+        with:
+          sparse-checkout: functions
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.TOKEN != ''
         with:
