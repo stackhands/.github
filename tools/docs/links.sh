@@ -14,7 +14,7 @@ case $1 in
       --exclude-path "$site/404.html" --exclude "$rustdoc_lines" "${pages[@]}"
     ;;
   outside)
-    lychee --config "$(dirname "$0")/lychee.toml" ${own:+--exclude "^${own//./\\.}"} \
+    lychee --config "$(dirname "$0")/lychee.toml" --root-dir "$site" ${own:+--exclude "^${own//./\\.}"} \
       --exclude '^file:' "${pages[@]}"
     ;;
   *)
