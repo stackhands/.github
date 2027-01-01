@@ -98,6 +98,9 @@ class BrandingSafety(unittest.TestCase):
             self.assertIn('rel="alternate" type="text/markdown"', head)
             self.assertIn('rel="service-doc" type="application/json"', head)
             self.assertIn("stackhands-webmcp.js", head)
+            webfonts = (checkout / "docs" / "_templates" / "partials" / "webfonts.html").read_text(encoding="utf-8")
+            self.assertIn("atkinson-hyperlegible-next-latin-wght-normal.woff2", webfonts)
+            self.assertNotIn("fonts.googleapis.com", webfonts)
 
             self.assertTrue((checkout / "docs" / "_static" / "stackhands-webmcp.js").is_file())
             self.assertTrue((checkout / "docs" / "_static" / "fonts" / "atkinson-hyperlegible-next-latin-wght-normal.woff2").is_file())
@@ -146,6 +149,17 @@ class BrandingSafety(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 0, res.stderr)
+
+    def test_extract_clearsigned_body_skips_armor_headers(self):
+        sync = load("sync")
+        body = sync.security_txt_body("eb-local")
+        signed = (
+            "-----BEGIN PGP SIGNED MESSAGE-----\n"
+            "Hash: SHA512\n\n"
+            + body
+            + "\n-----BEGIN PGP SIGNATURE-----\nfake-sig\n-----END PGP SIGNATURE-----\n"
+        )
+        self.assertEqual(sync._extract_clearsigned_body(signed), body)
 
 
 if __name__ == "__main__":
