@@ -81,6 +81,7 @@ __EXTRA__      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc5
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: docs/_build/html
+          include-hidden-files: true
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
