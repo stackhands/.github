@@ -119,8 +119,9 @@ class Crates(Registry):
         for path in self.dist.iterdir():
             path.unlink()
 
-    def pack(self, name, content=b"archive"):
-        (self.dist / name).write_bytes(content)
+    def pack(self, name, content=b"archive", folder="."):
+        (self.dist / folder).mkdir(exist_ok=True)
+        (self.dist / folder / name).write_bytes(content)
 
     def publish(self, crate, version, content=b"archive"):
         entry = self.root / "site" / "api" / "v1" / "crates" / crate / version
@@ -135,6 +136,37 @@ class Crates(Registry):
         done = self.run_script()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn(f"{self.host} has every file of", done.stdout)
+
+    def test_the_archives_that_a_newer_cargo_leaves_pass(self):
+        self.pack("demo-1.2.3.crate", folder="tmp-crate")
+        self.pack("demo-cli-1.2.3.crate", b"program", folder="tmp-crate")
+        self.publish("demo", "1.2.3")
+        self.publish("demo-cli", "1.2.3", b"program")
+        done = self.run_script()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn(f"{self.host} has every file of {self.dist / 'tmp-crate'}", done.stdout)
+
+    def test_each_archive_that_a_newer_cargo_leaves_is_compared(self):
+        self.pack("demo-1.2.3.crate", folder="tmp-crate")
+        self.pack("demo-cli-1.2.3.crate", b"program", folder="tmp-crate")
+        self.publish("demo", "1.2.3")
+        self.publish("demo-cli", "1.2.3", b"an earlier program")
+        done = self.run_script()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("::error::demo-cli-1.2.3.crate has the digest", done.stdout)
+
+    def test_an_uploaded_archive_goes_before_one_that_was_only_packed(self):
+        self.pack("demo-1.2.3.crate", b"packed before the upload")
+        self.pack("demo-1.2.3.crate", folder="tmp-crate")
+        self.publish("demo", "1.2.3")
+        done = self.run_script()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_an_empty_folder_of_a_newer_cargo_hides_no_archive(self):
+        self.pack("demo-1.2.3.crate")
+        (self.dist / "tmp-crate").mkdir()
+        self.publish("demo", "1.2.3")
+        self.assertEqual(self.run_script().returncode, 0)
 
     def test_another_digest_is_named(self):
         self.pack("demo-1.2.3.crate")

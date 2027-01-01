@@ -28,7 +28,7 @@ A workflow fetches this folder at its own commit and runs the scripts in the che
 | `release/check.py TAG [NOTES]` | Checks a tag before its release, and writes its section of `CHANGELOG.md` to the file `NOTES` |
 | `release/gather.sh TAG PARTS FILES` | Puts the files of all artifacts below `PARTS` into the folder `FILES`, and packs each folder among them. Without any file it packs the sources |
 | `release/published.py pypi FOLDER` | Tells whether PyPI has every wheel and source distribution of `FOLDER` with the same SHA-256 digest. It asks again for a minute, as a registry needs some seconds after an upload |
-| `release/published.py crates FOLDER` | Tells the same about crates.io and the crate archives of `FOLDER` |
+| `release/published.py crates FOLDER` | Tells the same about crates.io and the crate archives that `cargo publish` left in `FOLDER`, the folder `package` of cargo, or in `tmp-crate` below it |
 
 Some scripts need the packages of the project.
 The action `tools` puts this folder into `$SHARED_TOOLS`, and the project calls them from there:
@@ -49,8 +49,11 @@ with:
 
 ```toml
 [tool.cibuildwheel]
-before-all = "curl -fsSL --retry 5 --retry-all-errors https://raw.githubusercontent.com/stackhands/.github/<commit>/tools/install/capnp.sh | bash"
+before-all = "curl -fsSL --retry 5 -o /tmp/capnp.sh https://raw.githubusercontent.com/stackhands/.github/<commit>/tools/install/capnp.sh && bash /tmp/capnp.sh"
 ```
+
+The `curl` of the manylinux images is older than `--retry-all-errors` and refuses it.
+The script goes to a file first, because a pipe into `bash` hides a failed download.
 
 `lockfiles.sh` runs the checks in `DENY_CHECKS`, which are `advisories bans sources` by default.
 Lock files below a folder with the name `fixtures` or `testdata` name old versions on purpose, and the script leaves them out.

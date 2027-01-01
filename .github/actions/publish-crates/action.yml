@@ -100,5 +100,7 @@ runs:
       env:
         RUSTUP_TOOLCHAIN: stable
       run: |
-        target=$(cargo metadata --no-deps --format-version 1 | jq --raw-output .target_directory)
-        python3 "$GITHUB_ACTION_PATH/../../../tools/release/published.py" crates "$target/package"
+        # Cargo names the build folder since 1.91. Before that it is always the target folder.
+        build=$(cargo metadata --no-deps --format-version 1 \
+          | jq --raw-output '.build_directory // .target_directory')
+        python3 "$GITHUB_ACTION_PATH/../../../tools/release/published.py" crates "$build/package"

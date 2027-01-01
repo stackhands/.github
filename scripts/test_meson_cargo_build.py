@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Unit tests for tools/native/meson_cargo_build.py."""
 
+import ctypes
 import importlib.util
 import json
+import os
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 MODULE_PATH = (
     Path(__file__).resolve().parents[1] / "tools" / "native" / "meson_cargo_build.py"
@@ -175,6 +179,131 @@ class Helpers(unittest.TestCase):
 
 
 class FakeCargoEndToEnd(unittest.TestCase):
+    def test_shared_library_rebuild_preserves_only_identical_outputs(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            built = root / "build"
+            built.mkdir()
+            source = built / "libdemo.so"
+            output = root / "install" / source.name
+            source.write_bytes(b"first")
+            MOD.copy_artifact(built, source.name, output, ())
+            os.utime(output, (1000, 1000))
+            before = output.stat()
+            MOD.copy_artifact(built, source.name, output, ())
+            self.assertEqual(output.stat().st_mtime_ns, before.st_mtime_ns)
+            self.assertEqual(output.stat().st_ino, before.st_ino)
+
+            # A timestamp and a size alone cannot establish equal contents.
+            source.write_bytes(b"other")
+            os.utime(source, (1000, 1000))
+            MOD.copy_artifact(built, source.name, output, ())
+            self.assertEqual(output.read_bytes(), b"other")
+            self.assertGreater(output.stat().st_mtime_ns, before.st_mtime_ns)
+
+    def test_interrupted_copy_does_not_destroy_a_linked_library(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            source = root / "libdemo.so"
+            output = root / "install" / source.name
+            source.write_bytes(b"first")
+            MOD.copy_artifact(root, source.name, output, ())
+
+            def fail_copy(_, target):
+                Path(target).write_bytes(b"incomplete")
+                raise OSError("interrupted")
+
+            with patch.object(shutil, "copy2", side_effect=fail_copy):
+                source.write_bytes(b"rebuild")
+                with self.assertRaisesRegex(OSError, "interrupted"):
+                    MOD.copy_artifact(root, source.name, output, ())
+            self.assertEqual(output.read_bytes(), b"first")
+            self.assertEqual(list(output.parent.iterdir()), [output])
+
+    def test_localized_archive_survives_a_nondeterministic_archiver(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            target = root / "target"
+            built = target / "release"
+            built.mkdir(parents=True)
+            (root / "Cargo.toml").write_text("[package]\nname='demo'\nversion='0.1.0'\n")
+            obj = root / "example.o"
+            subprocess.run(
+                ["cc", "-x", "c", "-c", "-", "-o", str(obj)],
+                input=b"int demo_value(void){return 7;} int private_value(void){return 2;}",
+                check=True,
+            )
+            subprocess.check_call(["ar", "crs", str(built / "libdemo.a"), str(obj)])
+            # Model an archiver without the D modifier that stamps the symbol table.
+            wrapper = root / "ar"
+            wrapper.write_text(
+                f"""#!{sys.executable}
+import subprocess, sys
+from pathlib import Path
+if "D" in sys.argv[1]:
+    sys.exit(1)
+subprocess.check_call([{shutil.which("ar")!r}, *sys.argv[1:]])
+with Path(sys.argv[2]).open("r+b") as out:
+    out.seek(24)
+    out.write(b"123456789   ")
+""",
+                encoding="utf-8",
+            )
+            wrapper.chmod(0o755)
+            result = root / "out" / "libdemo.a"
+            args = [
+                "--cargo", "true", "--src-root", td, "--target-dir", str(target),
+                "--profile", "release", "--static-name", "libdemo.a",
+                "--out-static", str(result), "--localize-prefix", "demo_",
+                "--nm", "nm", "--objcopy", "objcopy",
+            ]
+            with patch.dict(os.environ, {
+                "AR": str(wrapper),
+                "PATH": td + os.pathsep + os.environ["PATH"],
+                "CARGO_BUILD_TARGET": "",
+            }):
+                self.assertEqual(MOD.main(args), 0)
+                original = result.read_bytes()
+                self.assertEqual(original, MOD._normalize_ar_bytes(original))
+                symbols = subprocess.check_output(["nm", "-g", "--defined-only", result])
+                self.assertIn(b"demo_value", symbols)
+                self.assertNotIn(b"private_value", symbols)
+                os.utime(result, (1000, 1000))
+                self.assertEqual(MOD.main(args), 0)
+                self.assertEqual(result.read_bytes(), original)
+                self.assertEqual(result.stat().st_mtime_ns, 1_000_000_000_000)
+                with self.assertRaises(FileNotFoundError):
+                    MOD.main([*args[:-1], str(root / "absent-objcopy")])
+                self.assertEqual(result.read_bytes(), original)
+
+    @unittest.skipUnless(sys.platform == "linux", "ELF section groups")
+    def test_localized_archive_links_beside_another_with_the_same_group(self):
+        # Both objects hold the hidden DW.ref.__gxx_personality_v0 in a COMDAT
+        # group, as Rust archives hold DW.ref.rust_eh_personality.
+        source = (
+            'extern "C" int {0}_throws(int); extern "C" int {0}_value(int x)'
+            "{{ try {{ return {0}_throws(x); }} catch (...) {{ return 7; }} }}"
+            'extern "C" int {0}_throws(int x) {{ throw x; }}'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ("demo", "other"):
+                subprocess.run(
+                    ["c++", "-x", "c++", "-fPIC", "-c", "-", "-o", root / f"{name}.o"],
+                    input=source.format(name).encode(),
+                    check=True,
+                )
+            archive = root / "libdemo.a"
+            subprocess.check_call(["ar", "crs", archive, root / "demo.o"])
+            MOD.localize_static_archive(archive, ["demo_"], "objcopy", "nm", os.environ)
+            subprocess.check_call(
+                ["c++", "-shared", "-o", root / "libboth.so"]
+                + ["-Wl,--whole-archive", archive, "-Wl,--no-whole-archive"]
+                + [root / "other.o"]
+            )
+            both = ctypes.CDLL(str(root / "libboth.so"))
+            self.assertEqual((both.demo_value(1), both.other_value(1)), (7, 7))
+
     def test_separate_crate_types_and_alias_copy(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td) / "src"
