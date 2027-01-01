@@ -8,8 +8,24 @@
 
 - The release guide distinguishes a tag pattern from a requirement for independent approval.
 
+## [0.2.1] - 2026-12-31
+
+### Fixed
+
+- Add release changelog sections for `0.2.0` and `0.2.1` so tag verification (`tools/release/check.py`) succeeds on tagged releases.
+
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- Self-hosted Atkinson Hyperlegible Next and JetBrains Mono WOFF2 fonts in `branding/scaffold_docs.py` and `branding/stackhands.css`, removing external Google Fonts and jsDelivr requests.
+- Discovery and metadata scaffolding for StackHands docs sites: `color-scheme` meta tag, `robots.txt` with `Content-Signal`, `llms.txt`, Agent Skills v0.2.0 index (`/.well-known/agent-skills/index.json`), OpenPGP-signed `/.well-known/security.txt`, and `webmcp.js`.
+
+### Fixed
+
 - Localized Rust archives have stable member metadata even when the archiver writes timestamps by default. An unchanged build keeps the archive timestamp, and a failed build preserves the last complete archive.
 - A Rust archive with localized symbols links into one shared library with another Rust archive. The linker stopped at the hidden symbol `DW.ref.rust_eh_personality`.
+- Locate Cargo archives in the output path produced by newer Cargo releases.
 
 ## [0.1.0] - 2026-12-25
 

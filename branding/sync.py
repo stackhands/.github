@@ -20,10 +20,12 @@ ecosystem.json is the one list of tools, links and jobs.
 """
 
 import argparse
+import hashlib
 import html
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,9 +34,15 @@ import logos  # noqa: E402
 
 BEGIN, END = "<!-- stackhands:begin -->", "<!-- stackhands:end -->"
 ANTICS_BEGIN, ANTICS_END = "<!-- antics:begin -->", "<!-- antics:end -->"
+SOTA_BEGIN, SOTA_END = "<!-- stackhands-sota:begin -->", "<!-- stackhands-sota:end -->"
 PY_BEGIN, PY_END = "# stackhands:begin", "# stackhands:end"
 PORTAL_URL = "https://supersurf.rgoswami.me/"
 PORTAL_SUMMARY = "Hands-on HPC guide and side-by-side comparison of stackhands against stock EasyBuild, EESSI and Slurm"
+AGENT_SKILLS_SCHEMA = "https://schemas.agentskills.io/discovery/0.2.0/schema.json"
+DEFAULT_SECURITY_CONTACT = "mailto:security@turtletech.us"
+DEFAULT_SECURITY_EXPIRES = "2027-12-31T23:59:59Z"
+DEFAULT_PGP_FPR = "74B1F67D8E43A94A755407689CCCE36402CB49A6"
+DEFAULT_CONTENT_SIGNAL = "ai-train=yes, search=yes, ai-input=yes"
 
 SITE_FOOT_HTML = """<footer class="sy-foot">
   <div class="sy-foot-inner sy-container mx-auto">
@@ -255,23 +263,270 @@ def antics_head_block(name):
     ])
 
 
+def _docs_base(name):
+    entry = tool_entry(name) or {}
+    docs = entry.get("docs")
+    if docs:
+        return _https(docs, "docs").rstrip("/") + "/"
+    return f"https://stackhands.github.io/{name}/"
+
+
+def sota_head_block(name):
+    docs_url = html.escape(_docs_base(name), quote=True)
+    return "\n".join([
+        SOTA_BEGIN,
+        '<meta name="color-scheme" content="light dark">',
+        f'<link rel="alternate" type="text/markdown" href="{docs_url}llms.txt">',
+        f'<link rel="service-doc" type="application/json" href="{docs_url}.well-known/agent-skills/index.json">',
+        (
+            '<script defer src="'
+            "{% if pathto is defined %}{{ pathto('_static/stackhands-webmcp.js', 1) }}"
+            f"{{% else %}}{docs_url}_static/stackhands-webmcp.js{{% endif %}}"
+            '"></script>'
+        ),
+        SOTA_END,
+    ])
+
+
+def _upsert_marked_block(existing, begin, end, block):
+    updated = replace_between(existing, begin, end, block)
+    if updated is not None:
+        return updated
+    if not existing:
+        return block + "\n"
+    return existing.rstrip("\n") + "\n" + block + "\n"
+
+
+WEBFONTS_HTML = """{%- if pathto is defined -%}
+<link rel="preload" href="{{ pathto('_static/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2', 1) }}" as="font" type="font/woff2" crossorigin>
+{%- endif -%}
+"""
+
+
 def write_analytics_templates(name, templates_dir, check=False, drifted=None):
     if drifted is None:
         drifted = []
     partials_dir = os.path.join(templates_dir, "partials")
     head_path = os.path.join(partials_dir, "extra-head.html")
-    block = antics_head_block(name)
     if os.path.isfile(head_path):
         with open(head_path, encoding="utf-8") as handle:
             existing = handle.read()
-        updated = replace_between(existing, ANTICS_BEGIN, ANTICS_END, block)
-        if updated is None:
-            updated = existing.rstrip("\n") + "\n" + block + "\n"
     else:
-        updated = block + "\n"
+        existing = ""
+    updated = _upsert_marked_block(existing, ANTICS_BEGIN, ANTICS_END, antics_head_block(name))
+    updated = _upsert_marked_block(updated, SOTA_BEGIN, SOTA_END, sota_head_block(name))
     _sync_text(head_path, updated, check, drifted)
+    webfonts_path = os.path.join(partials_dir, "webfonts.html")
+    _sync_text(webfonts_path, WEBFONTS_HTML, check, drifted)
     foot_path = os.path.join(partials_dir, "site-foot.html")
     _sync_text(foot_path, SITE_FOOT_HTML, check, drifted)
+
+
+def _sync_bytes(path, expected, check, drifted):
+    existing = None
+    if os.path.isfile(path):
+        with open(path, "rb") as handle:
+            existing = handle.read()
+    if existing == expected:
+        return
+    if check:
+        drifted.append(path)
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(expected)
+
+
+def write_fonts_and_webmcp(static_dir, check=False, drifted=None):
+    if drifted is None:
+        drifted = []
+    fonts_src = os.path.join(HERE, "fonts")
+    fonts_dst = os.path.join(static_dir, "fonts")
+    if os.path.isdir(fonts_src):
+        for fname in sorted(os.listdir(fonts_src)):
+            src_path = os.path.join(fonts_src, fname)
+            if not os.path.isfile(src_path):
+                continue
+            with open(src_path, "rb") as handle:
+                _sync_bytes(os.path.join(fonts_dst, fname), handle.read(), check, drifted)
+    webmcp_src = os.path.join(HERE, "stackhands-webmcp.js")
+    if os.path.isfile(webmcp_src):
+        with open(webmcp_src, encoding="utf-8") as handle:
+            _sync_text(os.path.join(static_dir, "stackhands-webmcp.js"), handle.read(), check, drifted)
+
+
+def robots_txt_content(name):
+    docs_url = _docs_base(name)
+    return (
+        "User-agent: *\n"
+        "Allow: /\n"
+        f"Content-Signal: {DEFAULT_CONTENT_SIGNAL}\n\n"
+        f"Sitemap: {docs_url}sitemap.xml\n"
+    )
+
+
+def site_summary_txt_content(name):
+    entry = tool_entry(name) or {}
+    docs_url = _docs_base(name)
+    repo_url = _https(entry.get("repo", f"https://github.com/stackhands/{name}"), "repo")
+    job = str(entry.get("job", f"{name} documentation.")).strip()
+    return (
+        f"# {name}\n\n"
+        f"> {job}\n\n"
+        "## Documentation\n\n"
+        f"- [Documentation]({docs_url})\n"
+        f"- [Source Repository]({repo_url})\n"
+        f"- [Agent Skills Manifest]({docs_url}.well-known/agent-skills/index.json)\n"
+        f"- [Security Policy]({docs_url}.well-known/security.txt)\n"
+        f"- [Stack Guide (supersurf)]({PORTAL_URL})\n"
+    )
+
+
+def skill_md_content(name):
+    entry = tool_entry(name) or {}
+    docs_url = _docs_base(name)
+    repo_url = _https(entry.get("repo", f"https://github.com/stackhands/{name}"), "repo")
+    job = str(entry.get("job", f"{name} documentation.")).strip()
+    desc = json.dumps(job, ensure_ascii=True)
+    return (
+        "---\n"
+        f"name: {name}\n"
+        f"description: {desc}\n"
+        "---\n\n"
+        f"# {name}\n\n"
+        f"{job}\n\n"
+        "## Resources\n\n"
+        f"- Documentation: {docs_url}\n"
+        f"- Summary (`llms.txt`): {docs_url}llms.txt\n"
+        f"- Source repository: {repo_url}\n"
+        f"- Ecosystem guide: {PORTAL_URL}\n"
+    )
+
+
+def agent_skills_index_content(name, skill_md_text):
+    entry = tool_entry(name) or {}
+    docs_url = _docs_base(name)
+    job = str(entry.get("job", f"{name} documentation.")).strip()
+    digest = "sha256:" + hashlib.sha256(skill_md_text.encode("utf-8")).hexdigest()
+    payload = {
+        "$schema": AGENT_SKILLS_SCHEMA,
+        "skills": [
+            {
+                "name": name,
+                "type": "skill-md",
+                "description": job,
+                "url": f"{docs_url}.well-known/agent-skills/{name}/SKILL.md",
+                "digest": digest,
+            }
+        ],
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=True) + "\n"
+
+
+def security_txt_body(name, *, contact=DEFAULT_SECURITY_CONTACT, expires=DEFAULT_SECURITY_EXPIRES, pgp_fpr=DEFAULT_PGP_FPR):
+    docs_url = _docs_base(name)
+    lines = [
+        f"Contact: {contact}",
+        f"Expires: {expires}",
+    ]
+    if pgp_fpr:
+        lines.append(f"Encryption: openpgp4fpr:{pgp_fpr}")
+    lines.extend([
+        "Preferred-Languages: en",
+        f"Canonical: {docs_url}.well-known/security.txt",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def _extract_clearsigned_body(text):
+    marker = "-----BEGIN PGP SIGNED MESSAGE-----"
+    sig = "-----BEGIN PGP SIGNATURE-----"
+    if marker not in text or sig not in text:
+        return None
+    after = text.split(marker, 1)[1].lstrip("\r\n")
+    body_part = after.split(sig, 1)[0]
+    lines = body_part.splitlines()
+    idx = 0
+    while idx < len(lines) and (not lines[idx].strip() or ":" in lines[idx]):
+        if not lines[idx].strip():
+            idx += 1
+            break
+        idx += 1
+    payload = "\n".join(lines[idx:]).strip()
+    return payload + "\n" if payload else None
+
+
+def clearsign_security_txt(body, *, pgp_fpr=DEFAULT_PGP_FPR, mode="auto"):
+    if mode == "off":
+        return body
+    cmd = [
+        "gpg",
+        "--batch",
+        "--no-tty",
+        "--yes",
+        "--pinentry-mode",
+        "cancel",
+        "--digest-algo",
+        "SHA512",
+        "--clearsign",
+    ]
+    if pgp_fpr:
+        cmd.extend(["--local-user", pgp_fpr])
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=body.encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        if mode == "require":
+            raise SystemExit(f"gpg clearsign failed: {exc}") from exc
+        return body
+    if proc.returncode == 0 and b"-----BEGIN PGP SIGNATURE-----" in proc.stdout:
+        return proc.stdout.decode("utf-8")
+    if mode == "require":
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise SystemExit(f"gpg clearsign failed: {err}")
+    return body
+
+
+def write_sota_extra(name, extra_dir, check=False, drifted=None, sign_mode="auto"):
+    if drifted is None:
+        drifted = []
+    _sync_text(os.path.join(extra_dir, ".nojekyll"), "", check, drifted)
+    _sync_text(os.path.join(extra_dir, "robots.txt"), robots_txt_content(name), check, drifted)
+    _sync_text(os.path.join(extra_dir, "llms.txt"), site_summary_txt_content(name), check, drifted)
+
+    skill_text = skill_md_content(name)
+    skill_path = os.path.join(extra_dir, ".well-known", "agent-skills", name, "SKILL.md")
+    index_path = os.path.join(extra_dir, ".well-known", "agent-skills", "index.json")
+    _sync_text(skill_path, skill_text, check, drifted)
+    _sync_text(index_path, agent_skills_index_content(name, skill_text), check, drifted)
+
+    sec_path = os.path.join(extra_dir, ".well-known", "security.txt")
+    expected_body = security_txt_body(name)
+    if os.path.isfile(sec_path):
+        with open(sec_path, encoding="utf-8") as handle:
+            existing = handle.read()
+        signed_body = _extract_clearsigned_body(existing)
+        if signed_body == expected_body:
+            if sign_mode != "off":
+                return
+        elif existing == expected_body and sign_mode != "require":
+            if check:
+                return
+            signed = clearsign_security_txt(expected_body, mode=sign_mode)
+            if signed != existing:
+                _sync_text(sec_path, signed, check, drifted)
+            return
+    if check:
+        drifted.append(sec_path)
+        return
+    sec_text = clearsign_security_txt(expected_body, mode=sign_mode)
+    _sync_text(sec_path, sec_text, check, drifted)
 
 
 def readme_block(name):
@@ -371,8 +626,15 @@ def parse_args(argv):
     parser.add_argument("checkout", help="Path to the tool repository checkout")
     parser.add_argument("--static", default=None, help="Docs static directory relative to checkout")
     parser.add_argument("--templates", default=None, help="Docs templates directory relative to checkout")
-    parser.add_argument("--sync-css", action="store_true", help="Also sync branding/stackhands.css into --static")
-    parser.add_argument("--sync-analytics", action="store_true", help="Also sync Shibuya Antics analytics templates")
+    parser.add_argument("--extra", default=None, help="Docs extra directory (robots.txt, llms.txt, .well-known/) relative to checkout")
+    parser.add_argument(
+        "--security-txt-sign",
+        choices=("auto", "off", "require"),
+        default="auto",
+        help="OpenPGP clearsign mode for .well-known/security.txt",
+    )
+    parser.add_argument("--sync-css", action="store_true", help="Also sync branding/stackhands.css, self-hosted fonts, and WebMCP into --static")
+    parser.add_argument("--sync-analytics", action="store_true", help="Also sync Shibuya Antics analytics and SOTA head templates")
     parser.add_argument("--check", action="store_true", help="Check for drift without modifying files")
     return parser.parse_args(argv)
 
@@ -390,7 +652,17 @@ def main(argv=None):
         css_src = os.path.join(HERE, "stackhands.css")
         with open(css_src, encoding="utf-8") as handle:
             css_text = handle.read()
-        _sync_text(os.path.join(checkout, args.static, "stackhands.css"), css_text, args.check, drifted)
+        static_dest = os.path.join(checkout, args.static)
+        _sync_text(os.path.join(static_dest, "stackhands.css"), css_text, args.check, drifted)
+        write_fonts_and_webmcp(static_dest, check=args.check, drifted=drifted)
+    if args.extra is not None:
+        write_sota_extra(
+            name,
+            os.path.join(checkout, args.extra),
+            check=args.check,
+            drifted=drifted,
+            sign_mode=args.security_txt_sign,
+        )
     if args.sync_analytics or args.templates is not None:
         templates = args.templates
         if templates is None:
