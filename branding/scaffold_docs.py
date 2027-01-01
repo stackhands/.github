@@ -15,9 +15,14 @@ import re
 import subprocess
 import sys
 
-import yaml
+try:
+    import yaml
+except ImportError:  # pragma: no cover - optional outside validate job
+    yaml = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
 
 INDEX = '''# {name}
 
@@ -102,6 +107,7 @@ REQUIREMENTS = """Sphinx==8.2.3
 myst-parser==5.1.0
 shibuya==2025.12.13
 sphinx-copybutton==0.5.2
+sphinx-sitemap==2.9.1
 """
 
 
@@ -132,21 +138,27 @@ project = {json.dumps(name)}
 author = {json.dumps(name + " developers")}
 copyright = {json.dumps("Copyright (c) " + name + " developers")}
 
-extensions = ["myst_parser", "sphinx_copybutton"]
+extensions = ["myst_parser", "sphinx_copybutton", "sphinx_sitemap"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 myst_heading_anchors = 3
-exclude_patterns = ["_build"]
+exclude_patterns = ["_build", "_extra"]
 
 html_theme = "shibuya"
 html_title = {json.dumps(name)}
 templates_path = ["_templates"]
 html_static_path = ["_static"]
+html_extra_path = ["_extra"]
+html_css_files = ["stackhands.css"]
 html_favicon = "_static/favicon.svg"
 html_baseurl = {json.dumps(docs)}
+html_copy_source = False
+html_show_sourcelink = False
+sitemap_url_scheme = "{{link}}"
 html_theme_options = {{
     "github_url": {json.dumps(repo)},
     "accent_color": "teal",
     "dark_code": True,
+    "show_ai_links": False,
     "light_logo": "_static/logo-light.svg",
     "dark_logo": "_static/logo-dark.svg",
     "nav_links": [
@@ -165,7 +177,10 @@ html_context = {{
 
 
 def render_pages(docs, extra):
-    quoted = yaml.safe_dump(docs, default_style='"').strip()
+    if yaml is not None:
+        quoted = yaml.safe_dump(docs, default_style='"').strip()
+    else:
+        quoted = json.dumps(docs, ensure_ascii=True)
     if "\n" in quoted:
         raise SystemExit("refusing docs value that does not fit one YAML scalar")
     return PAGES_YML.replace("__DOCS_YAML__", quoted).replace("__EXTRA__", extra)
@@ -191,7 +206,20 @@ def main(name, checkout):
     write(os.path.join(checkout, ".github", "workflows", "pages.yml"),
           render_pages(docs_url, ZIG_DOCS if zig_api else ""))
     subprocess.run(
-        [sys.executable, os.path.join(HERE, "sync.py"), name, checkout, "--static", "docs/_static", "--templates", "docs/_templates"],
+        [
+            sys.executable,
+            os.path.join(HERE, "sync.py"),
+            name,
+            checkout,
+            "--static",
+            "docs/_static",
+            "--templates",
+            "docs/_templates",
+            "--sync-css",
+            "--sync-analytics",
+            "--extra",
+            "docs/_extra",
+        ],
         check=True,
     )
 
